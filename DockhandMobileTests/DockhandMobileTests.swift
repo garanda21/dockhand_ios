@@ -1,5 +1,6 @@
 import XCTest
 import Security
+import Synchronization
 import SwiftUI
 @testable import DockhandMobile
 import DockhandAPI
@@ -15,6 +16,57 @@ final class DockhandMobileTests: XCTestCase {
         XCTAssertEqual(store.pullDownloadedBytes, Int64.max)
         store.pullLayers.removeFirst()
         XCTAssertEqual(store.pullDownloadedBytes, 1)
+        store.pullLayers[1].current = Int64.max - 1
+        XCTAssertEqual(store.pullDownloadedBytes, Int64.max)
+    }
+
+    func testLogHeartbeatsAndExactWireLimit() throws {
+        var decoder = ContainerLogSSEDecoder(maxEventBytes: 11)
+        let heartbeat = String(repeating: ": ping\n", count: 1000)
+        XCTAssertEqual(try decoder.consume(Data(("event: end\n" + heartbeat + "\n").utf8)).count, 1)
+        var tooSmall = ContainerLogSSEDecoder(maxEventBytes: 10)
+        XCTAssertThrowsError(try tooSmall.consume(Data("event: end\n\n".utf8)))
+        XCTAssertThrowsError(try decoder.consume(Data(":01234567890".utf8)))
+    }
+
+    func testStalledConsumerKeepsLatestLogsAndTerminalEvents() {
+        let backlog = ContainerLogBacklog()
+        for i in 0..<10_000 { backlog.push(.log(String(i))) }
+        backlog.push(.ended)
+        backlog.push(.log("after end"))
+        guard case .skippedLogs? = backlog.next() else { return XCTFail("Missing drop notice") }
+        for i in (10_000 - 511)..<10_000 {
+            guard case .log(let text)? = backlog.next() else { return XCTFail("Missing line") }
+            XCTAssertEqual(text, String(i))
+        }
+        guard case .ended? = backlog.next() else { return XCTFail("Missing end") }
+        XCTAssertNil(backlog.next())
+
+        let large = ContainerLogBacklog()
+        for i in 0..<24 { large.push(.log(String(repeating: "x", count: 1_048_576) + String(i))) }
+        large.push(.serverError("offline"))
+        large.push(.ended)
+        guard case .skippedLogs? = large.next() else { return XCTFail("Missing byte limit") }
+        for i in 21...23 {
+            guard case .log(let line)? = large.next() else { return XCTFail("Missing line") }
+            XCTAssertTrue(line.hasSuffix(String(i)))
+        }
+        guard case .serverError("offline")? = large.next() else { return XCTFail("Missing error") }
+        XCTAssertNil(large.next())
+    }
+
+    func testAlreadyCancelledStreamNeverConnects() async throws {
+        let service = DockhandService(baseURL: try XCTUnwrap(URL(string: "https://example.invalid")), token: "")
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await service.streamContainerLogs(containerID: "test", environmentID: 1) { _ in
+                XCTFail("Unexpected event")
+            }
+        }
+        do {
+            try await task.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {}
     }
 
     func testLogDecoderBoundsIncompleteLinesAndMultilineEvents() throws {
@@ -30,8 +82,14 @@ final class DockhandMobileTests: XCTestCase {
     @MainActor
     func testSelectingRemovedServerKeepsCurrentConnection() async {
         let model = AppModel()
+        let current = DockhandServerProfile(name: "Current", baseURL: "https://current.test")
+        model.serverProfiles = [current]
+        model.selectedProfileID = current.id
+        model.environments = [makeEnvironment(publicIP: nil)]
+        model.selectedEnvironmentID = 1
         let scope = model.connectionScope
         await model.selectServerProfile(UUID().uuidString)
+        XCTAssertEqual(model.selectedEnvironment?.id, 1)
         XCTAssertEqual(model.connectionScope, scope)
     }
 
@@ -99,9 +157,43 @@ final class DockhandMobileTests: XCTestCase {
     }
 
     @MainActor
+    func testPendingProfileCannotOverwriteCredentialsAndSurvivesOptOut() throws {
+        let profile = DockhandServerProfile(name: "New", baseURL: "https://new.test")
+        defer { KeychainStore.deleteCredentials(profileID: profile.id) }
+        try withRestoredDefaults(keys: syncKeys) { defaults in
+            defaults.set(true, forKey: "dockhand.sync.enabled")
+            defaults.set([profile.id], forKey: "dockhand.sync.pending")
+            PreferencesStore.serverProfiles = [profile]
+            PreferencesStore.selectedProfileID = profile.id
+            try KeychainStore.writeToken("original", profileID: profile.id)
+            let model = AppModel()
+            XCTAssertFalse(model.saveServerProfile(profileID: profile.id, name: "Rename", baseURLText: profile.baseURL, token: ""))
+            XCTAssertEqual(PreferencesStore.serverProfiles, [profile])
+            XCTAssertEqual(KeychainStore.readToken(profileID: profile.id), "original")
+            model.serverSync.disable(removeLocal: false)
+            let relaunched = AppModel()
+            XCTAssertTrue(relaunched.serverSync.isPending(profile.id))
+            XCTAssertTrue(relaunched.serverSync.profilesToPublishOnEnable().isEmpty)
+            XCTAssertNil(relaunched.normalizedBaseURL)
+            XCTAssertTrue(relaunched.token.isEmpty)
+            XCTAssertFalse(relaunched.saveServerProfile(profileID: profile.id, name: "Rename", baseURLText: profile.baseURL, token: ""))
+            XCTAssertTrue(relaunched.saveServerProfile(profileID: profile.id, name: "New", baseURLText: "invalid", token: "", replacePendingCredentials: true))
+            XCTAssertFalse(relaunched.serverSync.isPending(profile.id))
+            XCTAssertEqual(relaunched.serverSync.profilesToPublishOnEnable().map { $0.element.id }, [profile.id])
+            XCTAssertTrue(try KeychainStore.credentialsForSync(profileID: profile.id).token.isEmpty)
+        }
+    }
+
+    private var syncKeys: [String] {
+        ["dockhand.serverProfiles", "dockhand.selectedProfileID", "dockhand.sync.enabled", "dockhand.sync.pending",
+         "dockhand.sync.records", "dockhand.sync.orderDirty", "dockhand.sync.dirty", "dockhand.sync.dirtyDates",
+         "dockhand.sync.pendingDeletions", "dockhand.sync.supersededCredentials", "dockhand.selectedEnvironmentIDsByProfile",
+         "dockhand.dashboardSnapshotsByScope"]
+    }
+
+    @MainActor
     func testDisablingSyncCanKeepOrRemoveLocalRecords() throws {
-        let keys = ["dockhand.serverProfiles", "dockhand.selectedProfileID", "dockhand.sync.enabled", "dockhand.sync.pending", "dockhand.sync.records", "dockhand.sync.orderDirty", "dockhand.sync.dirty", "dockhand.sync.dirtyDates", "dockhand.sync.pendingDeletions", "dockhand.sync.supersededCredentials"]
-        withRestoredDefaults(keys: keys) { defaults in
+        withRestoredDefaults(keys: syncKeys) { defaults in
             defaults.set(true, forKey: "dockhand.sync.enabled")
             let profile = DockhandServerProfile(id: UUID().uuidString, name: "Test", baseURL: "https://example.invalid")
             PreferencesStore.serverProfiles = [profile]
@@ -196,34 +288,65 @@ final class DockhandMobileTests: XCTestCase {
     }
 
     @MainActor
-    func testLateDashboardResponseCannotOverwriteNewServerData() async throws {
+    func testLateDashboardResponsesAcrossReconnectsAndOverlappingLoads() async throws {
         let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [ServerSwitchURLProtocol.self]
+        config.protocolClasses = [DashboardGateProtocol.self]
         let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        let model = AppModel()
+        let defaults = UserDefaults.standard
+        let saved = syncKeys.map { ($0, defaults.object(forKey: $0)) }
         let home = DockhandServerProfile(name: "Home", baseURL: "https://home.test")
         let work = DockhandServerProfile(name: "Work", baseURL: "https://work.test")
         defer {
-            PreferencesStore.removeCachedDashboardSnapshots(for: home.id)
-            PreferencesStore.removeCachedDashboardSnapshots(for: work.id)
+            DashboardGateProtocol.release()
+            session.invalidateAndCancel()
+            KeychainStore.deleteCredentials(profileID: home.id)
+            for (key, value) in saved { defaults.set(value, forKey: key) }
         }
-        model.serverProfiles = [home, work]
-        model.selectedProfileID = home.id
+        defaults.set(false, forKey: "dockhand.sync.enabled")
+        PreferencesStore.serverProfiles = [home, work]
+        PreferencesStore.selectedProfileID = home.id
+        let model = AppModel(session: session)
         model.selectedEnvironmentID = 1
         model.environments = [makeEnvironment(publicIP: nil)]
         let dashboard = DashboardStore()
-        let old = DockhandService(baseURL: try XCTUnwrap(URL(string: home.baseURL)), token: "", session: session)
-        let new = DockhandService(baseURL: try XCTUnwrap(URL(string: work.baseURL)), token: "", session: session)
-        let delayed = Task { await dashboard.load(appModel: model, service: old) }
-        for _ in 0..<100 where !dashboard.isLoading { await Task.yield() }
-        XCTAssertTrue(dashboard.isLoading)
-        model.selectedProfileID = work.id
-        await dashboard.load(appModel: model, service: new)
-        await delayed.value
-        XCTAssertEqual(dashboard.snapshot?.name, "work.test")
-        XCTAssertNil(PreferencesStore.cachedDashboardSnapshot(profileID: home.id, environmentID: 1))
-        XCTAssertFalse(dashboard.isLoading)
+        let old = DockhandService(baseURL: try XCTUnwrap(URL(string: "https://delayed.test")), token: "", session: session)
+
+        let original = model.connectionScope
+        XCTAssertTrue(model.saveServerProfile(profileID: home.id, name: "Renamed", baseURLText: home.baseURL, token: ""))
+        XCTAssertNil(model.profileRefreshTask)
+        XCTAssertEqual(model.connectionScope, original)
+        XCTAssertEqual(model.selectedEnvironment?.id, 1)
+
+        enum Scenario: CaseIterable { case roundTrip, overlap, edit }
+        for scenario in Scenario.allCases {
+            let started = DashboardGateProtocol.prepare()
+            let delayed = Task { await dashboard.load(appModel: model, service: old) }
+            let result = await XCTWaiter.fulfillment(of: [started], timeout: 5)
+            guard result == .completed else { return XCTFail("Dashboard request did not start") }
+            let before = model.connectionScope
+            switch scenario {
+            case .roundTrip:
+                await model.selectServerProfile(work.id)
+                await model.selectServerProfile(home.id)
+                XCTAssertEqual(model.selectedProfileID, home.id)
+                XCTAssertEqual(model.selectedEnvironmentID, before.environmentID)
+                XCTAssertNotEqual(model.connectionScope.revision, before.revision)
+            case .overlap:
+                await dashboard.load(appModel: model)
+                XCTAssertEqual(dashboard.snapshot?.name, "current")
+            case .edit:
+                XCTAssertTrue(model.saveServerProfile(profileID: home.id, name: "Home", baseURLText: "https://changed.test", token: ""))
+                XCTAssertNotEqual(model.connectionScope.revision, before.revision)
+            }
+            DashboardGateProtocol.release()
+            await delayed.value
+            await model.profileRefreshTask?.value
+            XCTAssertNotEqual(dashboard.snapshot?.name, "stale")
+            XCTAssertFalse(dashboard.isLoading)
+            let cached = PreferencesStore.cachedDashboardSnapshot(profileID: home.id, environmentID: 1)
+            if scenario == .overlap { XCTAssertEqual(cached?.snapshot.name, "current") }
+            else { XCTAssertNil(cached) }
+        }
     }
 
     @MainActor
@@ -1703,6 +1826,58 @@ private final class ServerSwitchURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didLoad: Data(payload.utf8))
             client?.urlProtocolDidFinishLoading(self)
         }
+    }
+    override func stopLoading() {}
+}
+
+
+private final class DashboardGateProtocol: URLProtocol, @unchecked Sendable {
+    private struct Gate {
+        var started = XCTestExpectation(description: "Delayed dashboard request")
+        var request: DashboardGateProtocol?
+    }
+    private static let gate = Mutex(Gate())
+
+    static func prepare() -> XCTestExpectation {
+        gate.withLock {
+            $0 = Gate()
+            return $0.started
+        }
+    }
+
+    static func release() {
+        let request = gate.withLock { state in
+            defer { state.request = nil }
+            return state.request
+        }
+        request?.respond(#"{"id":1,"name":"stale"}"#)
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        switch request.url?.path {
+        case "/api/dashboard/stats" where request.url?.host == "delayed.test":
+            let started = Self.gate.withLock {
+                $0.request = self
+                return $0.started
+            }
+            started.fulfill()
+        case "/api/dashboard/stats": respond(#"{"id":1,"name":"current"}"#)
+        case "/api/health": respond(#"{"status":"ok","timestamp":"now"}"#)
+        case "/api/environments":
+            respond(#"[{"id":1,"name":"Lab","port":2375,"protocol":"tcp","icon":"server","collectActivity":true,"collectMetrics":true,"highlightChanges":false,"connectionType":"socket","socketPath":"","createdAt":"now"}]"#)
+        default: respond("{}")
+        }
+    }
+
+    private func respond(_ payload: String) {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                             headerFields: ["Content-Type": "application/json"]) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(payload.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
 }
