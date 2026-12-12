@@ -19,12 +19,14 @@ final class ContainerLogsStore {
     var streamStatus = String(localized: "Idle")
 
     private var runGeneration = 0
+    var skippedLogs = false
     private var streamHasReceivedLog = false
     private var liveFormattingTask: Task<Void, Never>?
 
     func run(target: ContainerLogTarget, appModel: AppModel) async {
         runGeneration &+= 1
         let generation = runGeneration
+        skippedLogs = false
         let selectedTail = tail
         let shouldFollow = follow
 
@@ -145,6 +147,8 @@ final class ContainerLogsStore {
                 await MainActor.run {
                     guard self.isCurrent(generation) else { return }
                     switch event {
+                    case .skippedLogs:
+                        self.skippedLogs = true
                     case .connected:
                         self.isLoading = false
                         self.streamStatus = String(localized: "Live")
@@ -328,6 +332,12 @@ struct ContainerLogsView: View {
             Text(store.streamStatus)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+
+            if store.skippedLogs {
+                Text("Some older log lines were skipped to keep up with the live stream.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
 
             Text("Latest first")
                 .font(.footnote)
