@@ -777,8 +777,14 @@ private struct ServerProfileDetailView: View {
         appModel.selectedProfileID == profileID
     }
 
+    @State private var replacingCredentials = false
+
+    private var credentialsPending: Bool {
+        profileID.map { appModel.serverSync.isPending($0) } ?? false
+    }
+
     private var canSave: Bool {
-        !draftBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        (!credentialsPending || replacingCredentials) && !draftBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && draftHeaders.issues.isEmpty
     }
 
@@ -787,6 +793,17 @@ private struct ServerProfileDetailView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if let editingProfile {
                     detailsCard(editingProfile)
+                }
+
+                if credentialsPending {
+                    Text(appModel.serverSync.enabled
+                        ? String(localized: "Waiting for iCloud credentials. You can also replace them manually.")
+                        : String(localized: "Sync is off. Enter credentials again to reconnect this server."))
+                    Toggle(String(localized: "Replace pending credentials on save"), isOn: $replacingCredentials)
+                    if replacingCredentials {
+                        Text("Saving empty fields removes the token and custom headers.")
+                            .font(.footnote)
+                    }
                 }
 
                 connectionCard
@@ -824,7 +841,12 @@ private struct ServerProfileDetailView: View {
                 .disabled(!canSave)
             }
         }
+        .onChange(of: credentialsPending) {
+            replacingCredentials = false
+            loadDraft()
+        }
         .task(id: profileID) {
+            replacingCredentials = false
             loadDraft()
         }
         .confirmationDialog(String(localized: "Delete server?"), isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
@@ -976,7 +998,7 @@ private struct ServerProfileDetailView: View {
         if let editingProfile {
             draftName = editingProfile.name
             draftBaseURL = editingProfile.baseURL
-            let pending = appModel.serverSync.pendingCredentials.contains(editingProfile.id)
+            let pending = credentialsPending
             draftToken = pending ? "" : KeychainStore.readToken(profileID: editingProfile.id) ?? ""
             draftHeaders = pending ? [] : KeychainStore.readCustomHeaders(profileID: editingProfile.id).map(CustomHeaderDraft.init(header:))
         } else {
@@ -996,7 +1018,8 @@ private struct ServerProfileDetailView: View {
             baseURLText: draftBaseURL,
             token: draftToken,
             customHeaders: draftHeaders.headers,
-            makeActive: true
+            makeActive: true,
+            replacePendingCredentials: replacingCredentials
         )
         if saved { dismiss() }
         else { statusMessage = appModel.serverSync.error }

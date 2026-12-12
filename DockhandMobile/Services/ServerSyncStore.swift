@@ -59,7 +59,19 @@ final class ServerSyncStore {
         if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
+    func isPending(_ id: String) -> Bool {
+        // Another window may have received a new endpoint since our last refresh.
+        pendingCredentials.contains(id) || (UserDefaults.standard.stringArray(forKey: "dockhand.sync.pending") ?? []).contains(id)
+    }
+
+    func profilesToPublishOnEnable() -> [(offset: Int, element: DockhandServerProfile)] {
+        PreferencesStore.serverProfiles.enumerated().filter { _, profile in
+            !isPending(profile.id) && (records[profile.id] == nil || dirty.contains(profile.id))
+        }
+    }
+
     func enable() throws {
+        reloadParticipationIfNeeded()
         guard let identity = FileManager.default.ubiquityIdentityToken else {
             throw CocoaError(.ubiquitousFileUnavailable)
         }
@@ -75,7 +87,7 @@ final class ServerSyncStore {
         cloud.synchronize()
         mergeRemote()
         flushPendingDeletions()
-        for (position, profile) in PreferencesStore.serverProfiles.enumerated() where records[profile.id] == nil || dirty.contains(profile.id) {
+        for (position, profile) in profilesToPublishOnEnable() {
             try publish(profile, position: position)
         }
         enabled = true
@@ -85,6 +97,7 @@ final class ServerSyncStore {
     }
 
     func disable(removeLocal: Bool) {
+        reloadParticipationIfNeeded()
         credentialRetryTask?.cancel()
         credentialRetryTask = nil
         credentialRetryAttempt = 0
@@ -140,6 +153,7 @@ final class ServerSyncStore {
 
     func delete(_ profile: DockhandServerProfile) {
         reloadParticipationIfNeeded()
+        pendingCredentials.remove(profile.id)
         dirty.remove(profile.id)
         dirtyDates.removeValue(forKey: profile.id)
         var record = records[profile.id] ?? ServerSyncRecord(profile: profile, modified: .distantPast, mutation: "", credentialID: "", position: 0, deleted: false)
@@ -186,13 +200,16 @@ final class ServerSyncStore {
         }
         let localProfiles = PreferencesStore.serverProfiles
         var profiles: [DockhandServerProfile] = []
-        var pending: Set<String> = []
+        // An account change can leave local profiles without any remote record.
+        // Keep those endpoints quarantined until credentials are explicitly replaced.
+        var pending = pendingCredentials.intersection(localProfiles.map(\.id))
         for record in records.values.sorted(by: {
             $0.position == $1.position ? $0.profile.id < $1.profile.id : $0.position < $1.position
         }) {
             let id = record.profile.id
             if dirty.contains(id) { continue }
             if record.deleted {
+                pending.remove(id)
                 // A newer edit from another device may still revive this profile, so its synced
                 // credential items are only removed once the tombstone has stood for the grace period.
                 if record.modified < Date().addingTimeInterval(-Self.supersededCredentialGracePeriod) {
@@ -215,6 +232,7 @@ final class ServerSyncStore {
                     if local.token != credentials.token || local.headers != credentials.headers {
                         try KeychainStore.installSyncedCredentials(credentials, profileID: id)
                     }
+                    pending.remove(id)
                 } else if Self.canReuseCredentials(for: record.profile, local: localProfile, pending: pendingCredentials),
                           (try? KeychainStore.credentialsForSync(profileID: id))?.token.isEmpty == false {
                     // The referenced item is missing, but this device still holds usable credentials.
@@ -238,7 +256,8 @@ final class ServerSyncStore {
     private func reloadParticipationIfNeeded() -> Bool {
         let defaults = UserDefaults.standard
         let storedEnabled = defaults.bool(forKey: "dockhand.sync.enabled")
-        guard storedEnabled != enabled else { return false }
+        let storedPending = Set(defaults.stringArray(forKey: "dockhand.sync.pending") ?? [])
+        guard storedEnabled != enabled || storedPending != pendingCredentials else { return false }
         enabled = storedEnabled
         if !storedEnabled {
             credentialRetryTask?.cancel()
@@ -251,7 +270,7 @@ final class ServerSyncStore {
         dirty = Set(defaults.stringArray(forKey: "dockhand.sync.dirty") ?? [])
         if let data = defaults.data(forKey: "dockhand.sync.dirtyDates"),
            let dates = try? JSONDecoder().decode([String: Date].self, from: data) { dirtyDates = dates }
-        pendingCredentials = Set(defaults.stringArray(forKey: "dockhand.sync.pending") ?? [])
+        pendingCredentials = storedPending
         if let data = defaults.data(forKey: "dockhand.sync.pendingDeletions"),
            let deletions = try? JSONDecoder().decode([String: ServerSyncRecord].self, from: data) {
             pendingDeletions = deletions
@@ -264,6 +283,7 @@ final class ServerSyncStore {
     }
 
     private func publish(_ profile: DockhandServerProfile, position: Int) throws {
+        guard !isPending(profile.id) else { return }
         let credentials = try KeychainStore.credentialsForSync(profileID: profile.id)
         if let edited = dirtyDates[profile.id], let remote = records[profile.id], remote.modified > edited {
             dirty.remove(profile.id)
@@ -316,7 +336,7 @@ final class ServerSyncStore {
     }
 
     private func scheduleCredentialRetryIfNeeded() {
-        guard enabled, !pendingCredentials.isEmpty else {
+        guard enabled, pendingCredentials.contains(where: { records[$0] != nil }) else {
             credentialRetryTask?.cancel()
             credentialRetryTask = nil
             credentialRetryAttempt = 0
