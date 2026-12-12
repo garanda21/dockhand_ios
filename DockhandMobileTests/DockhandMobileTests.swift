@@ -5,6 +5,48 @@ import SwiftUI
 import DockhandAPI
 
 final class DockhandMobileTests: XCTestCase {
+    @MainActor
+    func testPullByteCountsIgnoreNegativeValuesAndSaturate() {
+        let store = ImagesStore()
+        store.pullLayers = [Int64.max, 1, -4].enumerated().map { index, bytes in
+            ImagePullLayer(id: String(index), status: "", current: bytes, total: bytes, order: index, isComplete: false)
+        }
+        XCTAssertEqual(store.pullTotalBytes, Int64.max)
+        XCTAssertEqual(store.pullDownloadedBytes, Int64.max)
+        store.pullLayers.removeFirst()
+        XCTAssertEqual(store.pullDownloadedBytes, 1)
+    }
+
+    func testLogDecoderBoundsIncompleteLinesAndMultilineEvents() throws {
+        var decoder = ContainerLogSSEDecoder(maxEventBytes: 12)
+        _ = try decoder.consume(Data("data: abc".utf8))
+        XCTAssertThrowsError(try decoder.consume(Data("defg".utf8)))
+        var multiline = ContainerLogSSEDecoder(maxEventBytes: 12)
+        XCTAssertThrowsError(try multiline.consume(Data("data: a\ndata: b\n".utf8)))
+        var valid = ContainerLogSSEDecoder(maxEventBytes: 12)
+        XCTAssertEqual(try valid.consume(Data("event: end\n\nevent: end\n\n".utf8)).count, 2)
+    }
+
+    @MainActor
+    func testSelectingRemovedServerKeepsCurrentConnection() async {
+        let model = AppModel()
+        let scope = model.connectionScope
+        await model.selectServerProfile(UUID().uuidString)
+        XCTAssertEqual(model.connectionScope, scope)
+    }
+
+    @MainActor
+    func testCredentialFallbackWaitsAcrossURLChangeAndSubsequentRefreshes() {
+        let local = DockhandServerProfile(id: "test", name: "Home", baseURL: "https://old.invalid")
+        var remote = local
+        remote.name = "Renamed"
+        XCTAssertTrue(ServerSyncStore.canReuseCredentials(for: remote, local: local, pending: []))
+        remote.baseURL = "https://new.invalid"
+        XCTAssertFalse(ServerSyncStore.canReuseCredentials(for: remote, local: local, pending: []))
+        XCTAssertFalse(ServerSyncStore.canReuseCredentials(for: remote, local: remote, pending: [remote.id]))
+        XCTAssertFalse(ServerSyncStore.canReuseCredentials(for: remote, local: nil, pending: []))
+    }
+
     func testSyncTombstoneWinsAgainstOlderOfflineEdit() throws {
         let profile = DockhandServerProfile(id: "sync-test", name: "Test", baseURL: "https://example.invalid")
         let edit = ServerSyncRecord(profile: profile, modified: Date(timeIntervalSince1970: 10), mutation: "a", credentialID: "secret", position: 0, deleted: false)
@@ -151,6 +193,37 @@ final class DockhandMobileTests: XCTestCase {
         XCTAssertEqual(model.connectionScopeID, scopeBefore, "The remembered selection itself did not change")
         XCTAssertNotEqual(model.connectionLoadID, identityBefore, "List tasks must restart once the environment is available")
         XCTAssertEqual(ServerDetailsStore.loadID(appModel: model), model.connectionLoadID)
+    }
+
+    @MainActor
+    func testLateDashboardResponseCannotOverwriteNewServerData() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ServerSwitchURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let model = AppModel()
+        let home = DockhandServerProfile(name: "Home", baseURL: "https://home.test")
+        let work = DockhandServerProfile(name: "Work", baseURL: "https://work.test")
+        defer {
+            PreferencesStore.removeCachedDashboardSnapshots(for: home.id)
+            PreferencesStore.removeCachedDashboardSnapshots(for: work.id)
+        }
+        model.serverProfiles = [home, work]
+        model.selectedProfileID = home.id
+        model.selectedEnvironmentID = 1
+        model.environments = [makeEnvironment(publicIP: nil)]
+        let dashboard = DashboardStore()
+        let old = DockhandService(baseURL: try XCTUnwrap(URL(string: home.baseURL)), token: "", session: session)
+        let new = DockhandService(baseURL: try XCTUnwrap(URL(string: work.baseURL)), token: "", session: session)
+        let delayed = Task { await dashboard.load(appModel: model, service: old) }
+        for _ in 0..<100 where !dashboard.isLoading { await Task.yield() }
+        XCTAssertTrue(dashboard.isLoading)
+        model.selectedProfileID = work.id
+        await dashboard.load(appModel: model, service: new)
+        await delayed.value
+        XCTAssertEqual(dashboard.snapshot?.name, "work.test")
+        XCTAssertNil(PreferencesStore.cachedDashboardSnapshot(profileID: home.id, environmentID: 1))
+        XCTAssertFalse(dashboard.isLoading)
     }
 
     @MainActor
@@ -1612,6 +1685,9 @@ private final class ServerSwitchURLProtocol: URLProtocol, @unchecked Sendable {
             let status: Int
             let payload: String
             switch request.url!.path {
+            case "/api/dashboard/stats":
+                status = 200
+                payload = #"{"id":1,"name":"\#(request.url?.host ?? "")"}"#
             case "/api/stacks":
                 status = 200
                 let name = old ? "home" : "work"

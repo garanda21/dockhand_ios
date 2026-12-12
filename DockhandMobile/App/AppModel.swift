@@ -37,7 +37,7 @@ enum DockhandServerAddress {
 @Observable
 final class AppModel {
     let serverSync = ServerSyncStore()
-    private var syncConnectionRevision = 0
+    private var connectionRevision = 0
     private var activeSyncPending = false
     var serverProfiles: [DockhandServerProfile]
     var selectedProfileID: String?
@@ -76,6 +76,11 @@ final class AppModel {
         self.isLoadingEnvironments = false
         self.environmentError = nil
         self.lastHealthStatus = nil
+        if let resolvedProfileID, serverSync.pendingCredentials.contains(resolvedProfileID) {
+            activeSyncPending = true
+            token = ""
+            customHeaders = []
+        }
     }
 
     var selectedProfile: DockhandServerProfile? {
@@ -108,7 +113,7 @@ final class AppModel {
     }
 
     var connectionScopeID: String {
-        "\(selectedProfileID ?? "none"):\(selectedEnvironmentID ?? -1):\(syncConnectionRevision)"
+        "\(selectedProfileID ?? "none"):\(selectedEnvironmentID ?? -1):\(connectionRevision)"
     }
 
     /// A remembered environment ID alone is not enough: list tasks must restart
@@ -118,7 +123,7 @@ final class AppModel {
     }
 
     var connectionScope: DockhandConnectionScope {
-        DockhandConnectionScope(profileID: selectedProfileID, environmentID: selectedEnvironmentID, revision: syncConnectionRevision)
+        DockhandConnectionScope(profileID: selectedProfileID, environmentID: selectedEnvironmentID, revision: connectionRevision)
     }
 
     /// Builds a service carrying the active profile's token and custom headers.
@@ -131,7 +136,7 @@ final class AppModel {
     }
 
     func environment(for scope: DockhandConnectionScope) -> Components.Schemas.Environment? {
-        guard scope.profileID == selectedProfileID else { return nil }
+        guard scope.profileID == selectedProfileID, scope.revision == connectionRevision else { return nil }
         return environments.first(where: { $0.id == scope.environmentID })
     }
 
@@ -169,6 +174,10 @@ final class AppModel {
         }
 
         if let index = serverProfiles.firstIndex(where: { $0.id == targetID }) {
+            if serverProfiles[index].baseURL != profile.baseURL {
+                PreferencesStore.removeCachedDashboardSnapshots(for: targetID)
+                PreferencesStore.removeSelectedEnvironmentID(for: targetID)
+            }
             serverProfiles[index] = profile
         } else {
             serverProfiles.append(profile)
@@ -177,8 +186,13 @@ final class AppModel {
         PreferencesStore.serverProfiles = serverProfiles
 
         serverSync.save(profile, position: serverProfiles.firstIndex(where: { $0.id == targetID }) ?? 0)
-        if makeActive || selectedProfileID == nil {
-            Task { await selectServerProfile(targetID, forceEnvironmentReset: true) }
+        if makeActive || selectedProfileID == nil || selectedProfileID == targetID {
+            activateProfile(targetID)
+            let revision = connectionRevision
+            Task {
+                guard revision == connectionRevision else { return }
+                await refreshEnvironments(forceEnvironmentReset: true)
+            }
         }
         return true
     }
@@ -192,14 +206,7 @@ final class AppModel {
         KeychainStore.deleteCredentials(profileID: profileID)
 
         if selectedProfileID == profileID {
-            selectedProfileID = serverProfiles.first?.id
-            PreferencesStore.selectedProfileID = selectedProfileID
-            token = selectedProfileID.flatMap { KeychainStore.readToken(profileID: $0) } ?? ""
-            customHeaders = selectedProfileID.map { KeychainStore.readCustomHeaders(profileID: $0) } ?? []
-            selectedEnvironmentID = selectedProfileID.flatMap { PreferencesStore.selectedEnvironmentID(for: $0) }
-            environments = []
-            lastHealthStatus = nil
-            environmentError = nil
+            activateProfile(serverProfiles.first?.id)
             await refreshEnvironments(forceEnvironmentReset: true)
         }
     }
@@ -226,7 +233,7 @@ final class AppModel {
         activeSyncPending = pending
         serverProfiles = profiles
         guard changed else { return }
-        syncConnectionRevision += 1
+        connectionRevision += 1
         environmentsLoadToken = UUID()
         selectedProfileID = active?.id
         PreferencesStore.selectedProfileID = active?.id
@@ -242,21 +249,29 @@ final class AppModel {
     func selectServerProfile(_ profileID: String, forceEnvironmentReset: Bool = false) async {
         guard selectedProfileID != profileID || forceEnvironmentReset else { return }
 
+        guard serverProfiles.contains(where: { $0.id == profileID }) else { return }
+        activateProfile(profileID)
+        await refreshEnvironments(forceEnvironmentReset: true)
+    }
+
+    private func activateProfile(_ profileID: String?) {
+        connectionRevision += 1
+        environmentsLoadToken = UUID()
         selectedProfileID = profileID
         PreferencesStore.selectedProfileID = profileID
-        token = KeychainStore.readToken(profileID: profileID) ?? ""
-        customHeaders = KeychainStore.readCustomHeaders(profileID: profileID)
-        selectedEnvironmentID = PreferencesStore.selectedEnvironmentID(for: profileID)
+        activeSyncPending = profileID.map { serverSync.pendingCredentials.contains($0) } ?? false
+        token = activeSyncPending ? "" : profileID.flatMap { KeychainStore.readToken(profileID: $0) } ?? ""
+        customHeaders = activeSyncPending ? [] : profileID.map { KeychainStore.readCustomHeaders(profileID: $0) } ?? []
+        selectedEnvironmentID = profileID.flatMap { PreferencesStore.selectedEnvironmentID(for: $0) }
         environments = []
         environmentError = nil
         lastHealthStatus = nil
-        await refreshEnvironments(forceEnvironmentReset: true)
     }
 
     func refreshEnvironments(forceEnvironmentReset: Bool = false) async {
         let loadToken = UUID()
         environmentsLoadToken = loadToken
-        guard selectedProfile != nil else {
+        guard selectedProfile != nil, !activeSyncPending else {
             isLoadingEnvironments = false
             environmentError = nil
             environments = []

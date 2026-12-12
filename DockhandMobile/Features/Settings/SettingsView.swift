@@ -976,8 +976,9 @@ private struct ServerProfileDetailView: View {
         if let editingProfile {
             draftName = editingProfile.name
             draftBaseURL = editingProfile.baseURL
-            draftToken = KeychainStore.readToken(profileID: editingProfile.id) ?? ""
-            draftHeaders = KeychainStore.readCustomHeaders(profileID: editingProfile.id).map(CustomHeaderDraft.init(header:))
+            let pending = appModel.serverSync.pendingCredentials.contains(editingProfile.id)
+            draftToken = pending ? "" : KeychainStore.readToken(profileID: editingProfile.id) ?? ""
+            draftHeaders = pending ? [] : KeychainStore.readCustomHeaders(profileID: editingProfile.id).map(CustomHeaderDraft.init(header:))
         } else {
             draftName = ""
             draftBaseURL = "http://"

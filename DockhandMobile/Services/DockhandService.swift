@@ -288,7 +288,7 @@ struct ContainerReleaseNotes: Decodable, Identifiable, Sendable {
         let parts = url.path.split(separator: "/").map(String.init)
         guard parts.count >= 3, parts[2] == "releases",
               parts.prefix(2).allSatisfy({ $0.allSatisfy { $0.isLetter || $0.isNumber || "_.-".contains($0) } }) else { return nil }
-        let base = URL(string: "https://api.github.com/repos/\(parts[0])/\(parts[1])/releases")!
+        guard let base = URL(string: "https://api.github.com/repos/\(parts[0])/\(parts[1])/releases") else { return nil }
         if parts.count > 4, parts[3] == "tag" {
             return base.appendingPathComponent("tags").appendingPathComponent(parts.dropFirst(4).joined(separator: "/"))
         }
@@ -1218,7 +1218,7 @@ struct DockhandService {
         authorize(&request)
 
         let eventStream = ContainerLogEventStream(request: request)
-        for try await event in eventStream.events {
+        for try await event in eventStream.events() {
             try Task.checkCancellation()
             await onEvent(event)
         }
@@ -1858,23 +1858,33 @@ enum ContainerLogEvent: Sendable {
 struct ContainerLogSSEDecoder {
     private var buffer = Data()
     private var parser = ContainerLogSSEParser()
+    private var eventBytes = 0
+    private let maxEventBytes: Int
+
+    init(maxEventBytes: Int = 4 * 1024 * 1024) {
+        self.maxEventBytes = maxEventBytes
+    }
 
     mutating func consume(_ data: Data) throws -> [ContainerLogEvent] {
         buffer.append(data)
         var events: [ContainerLogEvent] = []
 
         while let newlineIndex = buffer.firstIndex(of: 0x0A) {
+            let length = buffer.distance(from: buffer.startIndex, to: newlineIndex)
+            guard length <= maxEventBytes - eventBytes else { throw DockhandServiceError.invalidResponse }
             let lineData = Data(buffer[..<newlineIndex])
             buffer.removeSubrange(...newlineIndex)
             var line = String(decoding: lineData, as: UTF8.self)
             if line.last == "\r" {
                 line.removeLast()
             }
+            eventBytes = line.isEmpty ? 0 : eventBytes + length + 1
             if let event = try parser.consume(line: line) {
                 events.append(event)
             }
         }
 
+        guard buffer.count <= maxEventBytes - eventBytes else { throw DockhandServiceError.invalidResponse }
         return events
     }
 
@@ -1891,15 +1901,13 @@ private final class ContainerLogEventStream: NSObject, URLSessionDataDelegate, @
     private var decoder = ContainerLogSSEDecoder()
     private var responseStatus: Int?
     private var errorBody = Data()
-    private var session: URLSession?
-    private var task: URLSessionDataTask?
     private let request: URLRequest
 
     init(request: URLRequest) {
         self.request = request
     }
 
-    lazy var events: AsyncThrowingStream<ContainerLogEvent, Error> = {
+    func events() -> AsyncThrowingStream<ContainerLogEvent, Error> {
         AsyncThrowingStream { continuation in
             self.continuation = continuation
 
@@ -1911,14 +1919,13 @@ private final class ContainerLogEventStream: NSObject, URLSessionDataDelegate, @
                 delegateQueue: delegateQueue
             )
             let task = session.dataTask(with: self.request)
-            self.session = session
-            self.task = task
-            continuation.onTermination = { [weak self] _ in
-                self?.cancel()
+            // Cancellation can run outside the serial delegate queue.
+            continuation.onTermination = { [weak session] _ in
+                session?.invalidateAndCancel()
             }
             task.resume()
         }
-    }()
+    }
 
     func urlSession(
         _ session: URLSession,
@@ -1958,7 +1965,7 @@ private final class ContainerLogEventStream: NSObject, URLSessionDataDelegate, @
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard responseStatus == 200 else {
-            errorBody.append(data)
+            errorBody.append(data.prefix(max(0, 65536 - errorBody.count)))
             return
         }
 
@@ -1977,7 +1984,10 @@ private final class ContainerLogEventStream: NSObject, URLSessionDataDelegate, @
         task: URLSessionTask,
         didCompleteWithError error: Error?
     ) {
-        defer { releaseResources() }
+        defer {
+            continuation = nil
+            session.finishTasksAndInvalidate()
+        }
 
         if let error {
             if (error as? URLError)?.code == .cancelled {
@@ -2007,18 +2017,6 @@ private final class ContainerLogEventStream: NSObject, URLSessionDataDelegate, @
         } catch {
             continuation?.finish(throwing: error)
         }
-    }
-
-    private func cancel() {
-        task?.cancel()
-        session?.invalidateAndCancel()
-    }
-
-    private func releaseResources() {
-        continuation = nil
-        task = nil
-        session?.finishTasksAndInvalidate()
-        session = nil
     }
 }
 

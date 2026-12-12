@@ -15,11 +15,11 @@ struct SelectableMenuLabel: View {
     var systemImage: String?
 
     var body: some View {
-        if isSelected {
+        if isSelected, let selectedImage = Self.selectedImage {
             Label {
                 Text(title)
             } icon: {
-                Image(uiImage: Self.selectedImage)
+                Image(uiImage: selectedImage)
             }
         } else if let systemImage {
             Label(title, systemImage: systemImage)
@@ -28,7 +28,7 @@ struct SelectableMenuLabel: View {
         }
     }
 
-    private static let selectedImage = UIImage(systemName: "checkmark.circle.fill")!
+    private static let selectedImage = UIImage(systemName: "checkmark.circle.fill")?
         .withTintColor(.systemGreen, renderingMode: .alwaysOriginal)
 }
 

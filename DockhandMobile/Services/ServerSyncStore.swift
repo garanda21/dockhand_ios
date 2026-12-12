@@ -161,6 +161,11 @@ final class ServerSyncStore {
         refresh()
     }
 
+    static func canReuseCredentials(for profile: DockhandServerProfile, local: DockhandServerProfile?, pending: Set<String>) -> Bool {
+        // After the first refresh the new URL is already persisted. Keep waiting across retries.
+        local?.id == profile.id && local?.baseURL == profile.baseURL && !pending.contains(profile.id)
+    }
+
     func refresh() {
         let participationChanged = reloadParticipationIfNeeded()
         guard enabled else {
@@ -179,6 +184,7 @@ final class ServerSyncStore {
             do { try publish(profile, position: position) }
             catch { self.error = String(localized: "Could not sync credentials. Your changes remain saved locally.") }
         }
+        let localProfiles = PreferencesStore.serverProfiles
         var profiles: [DockhandServerProfile] = []
         var pending: Set<String> = []
         for record in records.values.sorted(by: {
@@ -197,6 +203,11 @@ final class ServerSyncStore {
                 PreferencesStore.removeCachedDashboardSnapshots(for: id)
                 continue
             }
+            let localProfile = localProfiles.first { $0.id == id }
+            if let localProfile, localProfile.baseURL != record.profile.baseURL {
+                PreferencesStore.removeCachedDashboardSnapshots(for: id)
+                PreferencesStore.removeSelectedEnvironmentID(for: id)
+            }
             profiles.append(record.profile)
             do {
                 if let credentials = try SyncedServerCredentials.read(record.credentialID) {
@@ -204,7 +215,8 @@ final class ServerSyncStore {
                     if local.token != credentials.token || local.headers != credentials.headers {
                         try KeychainStore.installSyncedCredentials(credentials, profileID: id)
                     }
-                } else if (try? KeychainStore.credentialsForSync(profileID: id))?.token.isEmpty == false {
+                } else if Self.canReuseCredentials(for: record.profile, local: localProfile, pending: pendingCredentials),
+                          (try? KeychainStore.credentialsForSync(profileID: id))?.token.isEmpty == false {
                     // The referenced item is missing, but this device still holds usable credentials.
                     // Keep using them instead of blocking the server; never republish them, since the
                     // newer item may simply not have arrived yet.
