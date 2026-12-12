@@ -67,6 +67,11 @@ enum KeychainStore {
     }
 
     static func credentialsForSync(profileID: String) throws -> SyncedServerCredentials {
+        try storedCredentials(profileID: profileID) ?? SyncedServerCredentials(token: "", headers: [])
+    }
+
+    /// An explicitly empty snapshot is valid for servers without authentication.
+    static func storedCredentials(profileID: String) throws -> SyncedServerCredentials? {
         func checkedData(_ account: String) throws -> Data? {
             let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword,
                 kSecAttrService: service, kSecAttrAccount: account, kSecAttrSynchronizable: false,
@@ -82,6 +87,7 @@ enum KeychainStore {
         }
         let tokenData = try checkedData(account(for: profileID))
         let headersData = try checkedData(headersAccount(for: profileID))
+        guard tokenData != nil || headersData != nil else { return nil }
         return SyncedServerCredentials(
             token: tokenData.flatMap { String(data: $0, encoding: .utf8) } ?? "",
             headers: try headersData.map { try JSONDecoder().decode([DockhandCustomHeader].self, from: $0) } ?? [])

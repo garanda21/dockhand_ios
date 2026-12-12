@@ -94,6 +94,85 @@ final class DockhandMobileTests: XCTestCase {
     }
 
     @MainActor
+    func testCredentialFallbackDistinguishesMissingAndExplicitlyEmptySnapshots() throws {
+        let local = DockhandServerProfile(name: "Original", baseURL: "https://home.test")
+        defer { KeychainStore.deleteCredentials(profileID: local.id) }
+        var remote = local
+        remote.name = "Renamed"
+        XCTAssertNil(try KeychainStore.storedCredentials(profileID: local.id))
+        XCTAssertFalse(try ServerSyncStore.resolveCredentials(for: remote, local: local, pending: [], incoming: nil))
+
+        let empty = SyncedServerCredentials(token: "", headers: [])
+        let headers = SyncedServerCredentials(token: "", headers: [.init(name: "X-Test", value: "test")])
+        let token = SyncedServerCredentials(token: "test", headers: [])
+        for credentials in [empty, headers, token] {
+            XCTAssertTrue(try ServerSyncStore.resolveCredentials(for: remote, local: local, pending: [local.id], incoming: credentials))
+            let stored = try XCTUnwrap(KeychainStore.storedCredentials(profileID: local.id))
+            XCTAssertEqual(stored.token, credentials.token)
+            XCTAssertEqual(stored.headers, credentials.headers)
+            XCTAssertTrue(try ServerSyncStore.resolveCredentials(for: remote, local: local, pending: [], incoming: nil))
+            XCTAssertFalse(try ServerSyncStore.resolveCredentials(for: remote, local: local, pending: [local.id], incoming: nil))
+        }
+        remote.baseURL = "https://changed.test"
+        XCTAssertFalse(try ServerSyncStore.resolveCredentials(for: remote, local: local, pending: [], incoming: nil))
+    }
+
+    @MainActor
+    func testPendingInAnotherWindowDoesNotShowInvalidURL() async throws {
+        let defaults = UserDefaults.standard
+        let saved = syncKeys.map { ($0, defaults.object(forKey: $0)) }
+        let profile = DockhandServerProfile(name: "Home", baseURL: "https://home.test")
+        defer {
+            KeychainStore.deleteCredentials(profileID: profile.id)
+            for (key, value) in saved { defaults.set(value, forKey: key) }
+        }
+        PreferencesStore.serverProfiles = [profile]
+        PreferencesStore.selectedProfileID = profile.id
+        defaults.set(false, forKey: "dockhand.sync.enabled")
+        defaults.set([], forKey: "dockhand.sync.pending")
+        try KeychainStore.writeToken("old", profileID: profile.id)
+        let first = AppModel()
+        let second = AppModel()
+        XCTAssertNotNil(first.normalizedBaseURL)
+        defaults.set([profile.id], forKey: "dockhand.sync.pending")
+        second.serverSync.refresh()
+        XCTAssertTrue(second.serverSync.pendingCredentials.contains(profile.id))
+        XCTAssertFalse(first.serverSync.pendingCredentials.contains(profile.id))
+        XCTAssertNil(first.normalizedBaseURL)
+        await first.refreshEnvironments()
+        XCTAssertNil(first.environmentError)
+        await first.selectServerProfile(profile.id, forceEnvironmentReset: true)
+        XCTAssertTrue(first.token.isEmpty)
+        XCTAssertNil(first.environmentError)
+    }
+
+    @MainActor
+    func testDraftKeepsEditsWithoutCopyingCredentialsToAnotherAddress() {
+        var profile = DockhandServerProfile(name: "Original", baseURL: "https://home.test")
+        let incoming = SyncedServerCredentials(token: "new", headers: [.init(name: "X-Test", value: "secret")])
+        var draft = ServerProfileDraft(profile: profile)
+        draft.name = "Unsaved"
+        draft.refreshCredentials(for: profile, credentials: incoming)
+        XCTAssertEqual(draft.name, "Unsaved")
+        XCTAssertEqual(draft.token, "new")
+        XCTAssertEqual(draft.headers.first?.effectiveValue, "secret")
+        draft.baseURL = "https://edited.test"
+        draft.refreshCredentials(for: profile, credentials: nil)
+        draft.refreshCredentials(for: profile, credentials: incoming)
+        XCTAssertEqual(draft.name, "Unsaved")
+        XCTAssertEqual(draft.baseURL, "https://edited.test")
+        XCTAssertTrue(draft.addressConflict)
+        XCTAssertTrue(draft.token.isEmpty)
+        XCTAssertTrue(draft.headers.isEmpty)
+        draft.baseURL = profile.baseURL
+        profile.baseURL = "https://synced.test"
+        draft.refreshCredentials(for: profile, credentials: incoming)
+        XCTAssertEqual(draft.baseURL, profile.baseURL)
+        XCTAssertFalse(draft.addressConflict)
+        XCTAssertEqual(draft.token, "new")
+    }
+
+    @MainActor
     func testCredentialFallbackWaitsAcrossURLChangeAndSubsequentRefreshes() {
         let local = DockhandServerProfile(id: "test", name: "Home", baseURL: "https://old.invalid")
         var remote = local

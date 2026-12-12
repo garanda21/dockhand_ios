@@ -180,6 +180,21 @@ final class ServerSyncStore {
         local?.id == profile.id && local?.baseURL == profile.baseURL && !pending.contains(profile.id)
     }
 
+    static func resolveCredentials(
+        for profile: DockhandServerProfile, local: DockhandServerProfile?,
+        pending: Set<String>, incoming: SyncedServerCredentials?
+    ) throws -> Bool {
+        guard let incoming else {
+            guard canReuseCredentials(for: profile, local: local, pending: pending) else { return false }
+            return try KeychainStore.storedCredentials(profileID: profile.id) != nil
+        }
+        let stored = try KeychainStore.storedCredentials(profileID: profile.id)
+        if stored?.token != incoming.token || stored?.headers != incoming.headers {
+            try KeychainStore.installSyncedCredentials(incoming, profileID: profile.id)
+        }
+        return true
+    }
+
     func refresh() {
         let participationChanged = reloadParticipationIfNeeded()
         guard enabled else {
@@ -227,18 +242,13 @@ final class ServerSyncStore {
             }
             profiles.append(record.profile)
             do {
-                if let credentials = try SyncedServerCredentials.read(record.credentialID) {
-                    let local = try KeychainStore.credentialsForSync(profileID: id)
-                    if local.token != credentials.token || local.headers != credentials.headers {
-                        try KeychainStore.installSyncedCredentials(credentials, profileID: id)
-                    }
+                let incoming = try SyncedServerCredentials.read(record.credentialID)
+                if try Self.resolveCredentials(for: record.profile, local: localProfile,
+                                               pending: pendingCredentials, incoming: incoming) {
                     pending.remove(id)
-                } else if Self.canReuseCredentials(for: record.profile, local: localProfile, pending: pendingCredentials),
-                          (try? KeychainStore.credentialsForSync(profileID: id))?.token.isEmpty == false {
-                    // The referenced item is missing, but this device still holds usable credentials.
-                    // Keep using them instead of blocking the server; never republish them, since the
-                    // newer item may simply not have arrived yet.
-                } else { pending.insert(id) }
+                } else {
+                    pending.insert(id)
+                }
             } catch { pending.insert(id) }
         }
         // Never discard a local edit whose secret could not be published.
