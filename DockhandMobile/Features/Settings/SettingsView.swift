@@ -753,16 +753,37 @@ private struct ServerProfileRow: View {
     }
 }
 
+struct ServerProfileDraft {
+    var name: String
+    var baseURL: String
+    var token = ""
+    var headers: [CustomHeaderDraft] = []
+    private var originalURL: String
+    private(set) var addressConflict = false
+
+    init(profile: DockhandServerProfile?) {
+        name = profile?.name ?? ""
+        baseURL = profile?.baseURL ?? "http://"
+        originalURL = baseURL
+    }
+
+    mutating func refreshCredentials(for profile: DockhandServerProfile, credentials: SyncedServerCredentials?) {
+        if baseURL == originalURL { baseURL = profile.baseURL }
+        originalURL = profile.baseURL
+        // Never attach incoming secrets to a different address typed during sync.
+        addressConflict = baseURL != profile.baseURL
+        token = addressConflict ? "" : credentials?.token ?? ""
+        headers = addressConflict ? [] : credentials?.headers.map(CustomHeaderDraft.init(header:)) ?? []
+    }
+}
+
 private struct ServerProfileDetailView: View {
     let appModel: AppModel
     let profileID: String?
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var draftName = ""
-    @State private var draftBaseURL = "http://"
-    @State private var draftToken = ""
-    @State private var draftHeaders: [CustomHeaderDraft] = []
+    @State private var draft = ServerProfileDraft(profile: nil)
     @State private var isTestingConnection = false
     @State private var connectionTestResult: ConnectionTestOutcome?
     @State private var statusMessage: String?
@@ -777,9 +798,18 @@ private struct ServerProfileDetailView: View {
         appModel.selectedProfileID == profileID
     }
 
+    @State private var replacingCredentials = false
+    @State private var pendingAtLoad: Bool?
+
+    private var credentialsPending: Bool {
+        profileID.map { appModel.serverSync.isPending($0) } ?? false
+    }
+
     private var canSave: Bool {
-        !draftBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && draftHeaders.issues.isEmpty
+        pendingAtLoad == credentialsPending
+            && (replacingCredentials || (!credentialsPending && !draft.addressConflict))
+            && !draft.baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && draft.headers.issues.isEmpty
     }
 
     var body: some View {
@@ -789,18 +819,39 @@ private struct ServerProfileDetailView: View {
                     detailsCard(editingProfile)
                 }
 
+                if credentialsPending || draft.addressConflict {
+                    if draft.addressConflict {
+                        Text("Your edited address differs from the synced server. Enter credentials for this address or restore the synced address.")
+                        Button("Restore synced address") {
+                            if let editingProfile {
+                                draft.baseURL = editingProfile.baseURL
+                                refreshDraftCredentials()
+                            }
+                        }
+                    } else {
+                        Text(appModel.serverSync.enabled
+                            ? String(localized: "Waiting for iCloud credentials. You can also replace them manually.")
+                            : String(localized: "Sync is off. Enter credentials again to reconnect this server."))
+                    }
+                    Toggle(String(localized: "Replace credentials on save"), isOn: $replacingCredentials)
+                    if replacingCredentials {
+                        Text("Saving empty fields removes the token and custom headers.")
+                            .font(.footnote)
+                    }
+                }
+
                 connectionCard
 
                 CustomHeadersCard(
-                    drafts: $draftHeaders,
-                    baseURLText: draftBaseURL,
+                    drafts: $draft.headers,
+                    baseURLText: draft.baseURL,
                     isTesting: isTestingConnection,
                     testResult: connectionTestResult,
                     onTest: { Task { await testConnection() } }
                 )
-                .onChange(of: draftBaseURL) { connectionTestResult = nil }
-                .onChange(of: draftToken) { connectionTestResult = nil }
-                .onChange(of: draftHeaders) { connectionTestResult = nil }
+                .onChange(of: draft.baseURL) { connectionTestResult = nil }
+                .onChange(of: draft.token) { connectionTestResult = nil }
+                .onChange(of: draft.headers) { connectionTestResult = nil }
 
                 if let statusMessage {
                     statusCard(statusMessage)
@@ -824,9 +875,8 @@ private struct ServerProfileDetailView: View {
                 .disabled(!canSave)
             }
         }
-        .task(id: profileID) {
-            loadDraft()
-        }
+        .onChange(of: credentialsPending) { refreshDraftCredentials() }
+        .task(id: profileID) { loadDraft() }
         .confirmationDialog(String(localized: "Delete server?"), isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             Button(String(localized: "Delete"), role: .destructive) {
                 Task { await deleteProfile() }
@@ -854,15 +904,15 @@ private struct ServerProfileDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             cardSectionTitle(String(localized: "Connection"))
 
-            editorField(String(localized: "Name"), text: $draftName)
+            editorField(String(localized: "Name"), text: $draft.name)
                 .textInputAutocapitalization(.words)
 
-            editorField(String(localized: "Base URL"), text: $draftBaseURL)
+            editorField(String(localized: "Base URL"), text: $draft.baseURL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
 
-            secureEditorField(String(localized: "Bearer token (optional)"), text: $draftToken)
+            secureEditorField(String(localized: "Bearer token (optional)"), text: $draft.token)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         }
@@ -973,29 +1023,37 @@ private struct ServerProfileDetailView: View {
     }
 
     private func loadDraft() {
-        if let editingProfile {
-            draftName = editingProfile.name
-            draftBaseURL = editingProfile.baseURL
-            draftToken = KeychainStore.readToken(profileID: editingProfile.id) ?? ""
-            draftHeaders = KeychainStore.readCustomHeaders(profileID: editingProfile.id).map(CustomHeaderDraft.init(header:))
-        } else {
-            draftName = ""
-            draftBaseURL = "http://"
-            draftToken = ""
-            draftHeaders = []
-        }
+        draft = ServerProfileDraft(profile: editingProfile)
+        refreshDraftCredentials()
+    }
+
+    private func refreshDraftCredentials() {
+        replacingCredentials = false
         statusMessage = nil
         connectionTestResult = nil
+        let pending = credentialsPending
+        pendingAtLoad = pending
+        guard let editingProfile else { return }
+        do {
+            let credentials = pending ? nil : try KeychainStore.storedCredentials(profileID: editingProfile.id)
+            draft.refreshCredentials(for: editingProfile, credentials: credentials)
+        } catch {
+            draft.refreshCredentials(for: editingProfile, credentials: nil)
+            pendingAtLoad = nil
+            statusMessage = String(localized: "Could not read credentials. Unlock your device and reopen this server.")
+        }
     }
 
     private func saveProfile() {
+        guard canSave else { return }
         let saved = appModel.saveServerProfile(
             profileID: profileID,
-            name: draftName,
-            baseURLText: draftBaseURL,
-            token: draftToken,
-            customHeaders: draftHeaders.headers,
-            makeActive: true
+            name: draft.name,
+            baseURLText: draft.baseURL,
+            token: draft.token,
+            customHeaders: draft.headers.headers,
+            makeActive: true,
+            replacePendingCredentials: pendingAtLoad == true && replacingCredentials
         )
         if saved { dismiss() }
         else { statusMessage = appModel.serverSync.error }
@@ -1008,9 +1066,9 @@ private struct ServerProfileDetailView: View {
         defer { isTestingConnection = false }
 
         let result = await appModel.testConnection(
-            baseURLText: draftBaseURL,
-            token: draftToken,
-            customHeaders: draftHeaders.headers
+            baseURLText: draft.baseURL,
+            token: draft.token,
+            customHeaders: draft.headers.headers
         )
         switch result {
         case .success(let environmentCount):

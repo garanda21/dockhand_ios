@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class DashboardStore {
+    private var loadToken = UUID()
     var snapshot: DashboardEnvironmentSnapshot?
     var host: DashboardHostSnapshot?
     var isLoading = false
@@ -31,7 +32,16 @@ final class DashboardStore {
         isShowingCachedSnapshot = true
     }
 
-    func load(appModel: AppModel, showLoading: Bool = true) async {
+    func load(appModel: AppModel, showLoading: Bool = true, service: DockhandService? = nil) async {
+        guard !Task.isCancelled else { return }
+        let token = UUID()
+        loadToken = token
+        let scope = appModel.connectionScope
+        func isCurrent() -> Bool {
+            token == loadToken && appModel.isCurrentScope(scope) && !Task.isCancelled
+        }
+        isLoading = false
+        isRefreshingCachedSnapshot = false
         guard let baseURL = appModel.normalizedBaseURL,
               let profileID = appModel.selectedProfileID,
               let environmentID = appModel.selectedEnvironment?.id else {
@@ -51,19 +61,21 @@ final class DashboardStore {
         }
         error = nil
         defer {
-            if showLoading {
+            if token == loadToken {
                 isLoading = false
+                isRefreshingCachedSnapshot = false
             }
-            isRefreshingCachedSnapshot = false
         }
 
+        let service = service ?? appModel.service(baseURL: baseURL)
         do {
-            let service = appModel.service(baseURL: baseURL)
-            snapshot = try await service.fetchDashboardStats(environmentID: environmentID)
+            let stats = try await service.fetchDashboardStats(environmentID: environmentID)
+            guard isCurrent() else { return }
+            snapshot = stats
             lastUpdated = .now
             isShowingCachedSnapshot = false
         } catch {
-            guard !error.isDockhandCancellation else { return }
+            guard isCurrent(), !error.isDockhandCancellation else { return }
             self.error = error.dockhandUserFacingMessage
             if snapshot == nil {
                 host = nil
@@ -73,12 +85,9 @@ final class DashboardStore {
             return
         }
 
-        do {
-            let service = appModel.service(baseURL: baseURL)
-            host = try await service.fetchDashboardHost(environmentID: environmentID)
-        } catch {
-            host = nil
-        }
+        let loadedHost = try? await service.fetchDashboardHost(environmentID: environmentID)
+        guard isCurrent() else { return }
+        host = loadedHost
 
         if let snapshot, let lastUpdated {
             PreferencesStore.setCachedDashboardSnapshot(
@@ -430,7 +439,7 @@ struct DashboardView: View {
     private var isWideLayout: Bool { contentWidth >= 700 }
 
     private var dashboardLoadID: String {
-        "\(appModel.selectedProfileID ?? "none"):\(appModel.selectedEnvironment?.id ?? -1):\(appModel.environments.count):\(appModel.dashboardRefreshRevision)"
+        "\(appModel.connectionLoadID):\(appModel.environments.count):\(appModel.dashboardRefreshRevision)"
     }
 
     var body: some View {

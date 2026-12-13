@@ -56,11 +56,18 @@ final class ImagesStore {
     }
 
     var pullDownloadedBytes: Int64 {
-        pullLayers.reduce(0) { $0 + ($1.current ?? 0) }
+        byteSum(\.current)
     }
 
     var pullTotalBytes: Int64 {
-        pullLayers.reduce(0) { $0 + ($1.total ?? 0) }
+        byteSum(\.total)
+    }
+
+    private func byteSum(_ key: KeyPath<ImagePullLayer, Int64?>) -> Int64 {
+        pullLayers.reduce(Int64.zero) { sum, layer in
+            let bytes = max(0, layer[keyPath: key] ?? 0)
+            return sum + min(bytes, Int64.max - sum)
+        }
     }
 
     var isPulledImageUpToDate: Bool {

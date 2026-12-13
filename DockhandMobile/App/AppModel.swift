@@ -37,7 +37,7 @@ enum DockhandServerAddress {
 @Observable
 final class AppModel {
     let serverSync = ServerSyncStore()
-    private var syncConnectionRevision = 0
+    private var connectionRevision = 0
     private var activeSyncPending = false
     var serverProfiles: [DockhandServerProfile]
     var selectedProfileID: String?
@@ -47,11 +47,15 @@ final class AppModel {
     var selectedEnvironmentID: Int?
     var isLoadingEnvironments = false
     private var environmentsLoadToken = UUID()
+    @ObservationIgnored private(set) var profileRefreshTask: Task<Void, Never>?
     var environmentError: String?
     var lastHealthStatus: String?
     private(set) var dashboardRefreshRevision = 0
 
-    init() {
+    private let session: URLSession?
+
+    init(session: URLSession? = nil) {
+        self.session = session
         let storedProfiles = PreferencesStore.serverProfiles
         let storedProfileID = PreferencesStore.selectedProfileID
         let resolvedProfileID = storedProfileID.flatMap { selectedID in
@@ -76,6 +80,11 @@ final class AppModel {
         self.isLoadingEnvironments = false
         self.environmentError = nil
         self.lastHealthStatus = nil
+        if let resolvedProfileID, serverSync.isPending(resolvedProfileID) {
+            activeSyncPending = true
+            token = ""
+            customHeaders = []
+        }
     }
 
     var selectedProfile: DockhandServerProfile? {
@@ -94,8 +103,12 @@ final class AppModel {
         normalizedBaseURL != nil
     }
 
+    private var waitingForCredentials: Bool {
+        activeSyncPending || (selectedProfileID.map { serverSync.isPending($0) } ?? false)
+    }
+
     var normalizedBaseURL: URL? {
-        guard !serverSync.pendingCredentials.contains(selectedProfileID ?? "") else { return nil }
+        guard !waitingForCredentials else { return nil }
         return selectedProfile.flatMap { DockhandServerAddress.normalizedURL(from: $0.baseURL) }
     }
 
@@ -108,7 +121,7 @@ final class AppModel {
     }
 
     var connectionScopeID: String {
-        "\(selectedProfileID ?? "none"):\(selectedEnvironmentID ?? -1):\(syncConnectionRevision)"
+        "\(selectedProfileID ?? "none"):\(selectedEnvironmentID ?? -1):\(connectionRevision)"
     }
 
     /// A remembered environment ID alone is not enough: list tasks must restart
@@ -118,12 +131,12 @@ final class AppModel {
     }
 
     var connectionScope: DockhandConnectionScope {
-        DockhandConnectionScope(profileID: selectedProfileID, environmentID: selectedEnvironmentID, revision: syncConnectionRevision)
+        DockhandConnectionScope(profileID: selectedProfileID, environmentID: selectedEnvironmentID, revision: connectionRevision)
     }
 
     /// Builds a service carrying the active profile's token and custom headers.
     func service(baseURL: URL) -> DockhandService {
-        DockhandService(baseURL: baseURL, token: token, customHeaders: customHeaders)
+        DockhandService(baseURL: baseURL, token: token, customHeaders: customHeaders, session: session)
     }
 
     func isCurrentScope(_ scope: DockhandConnectionScope) -> Bool {
@@ -131,7 +144,7 @@ final class AppModel {
     }
 
     func environment(for scope: DockhandConnectionScope) -> Components.Schemas.Environment? {
-        guard scope.profileID == selectedProfileID else { return nil }
+        guard scope.profileID == selectedProfileID, scope.revision == connectionRevision else { return nil }
         return environments.first(where: { $0.id == scope.environmentID })
     }
 
@@ -150,25 +163,39 @@ final class AppModel {
         baseURLText: String,
         token: String,
         customHeaders: [DockhandCustomHeader] = [],
-        makeActive: Bool = true
+        makeActive: Bool = true,
+        replacePendingCredentials: Bool = false
     ) -> Bool {
         let cleanedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedURL = baseURLText.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = cleanedName.isEmpty ? cleanedURL : cleanedName
 
         let targetID = profileID ?? UUID().uuidString
+        let pending = serverSync.isPending(targetID)
+        guard pending == replacePendingCredentials else {
+            serverSync.error = String(localized: "Credentials changed. Reopen this server before saving.")
+            return false
+        }
+        let credentials = SyncedServerCredentials(
+            token: DockhandToken.normalized(token),
+            headers: DockhandCustomHeaderValidator.sanitized(customHeaders)
+        )
+        let reconnect = selectedProfileID != targetID || pending || selectedProfile?.baseURL != cleanedURL
+            || self.token != credentials.token || self.customHeaders != credentials.headers
         let profile = DockhandServerProfile(id: targetID, name: resolvedName, baseURL: cleanedURL)
 
         do {
-            try KeychainStore.installSyncedCredentials(
-                SyncedServerCredentials(token: DockhandToken.normalized(token), headers: DockhandCustomHeaderValidator.sanitized(customHeaders)),
-                profileID: targetID)
+            try KeychainStore.installSyncedCredentials(credentials, profileID: targetID)
         } catch {
             serverSync.error = String(localized: "Could not save credentials. Unlock your device and try again.")
             return false
         }
 
         if let index = serverProfiles.firstIndex(where: { $0.id == targetID }) {
+            if serverProfiles[index].baseURL != profile.baseURL {
+                PreferencesStore.removeCachedDashboardSnapshots(for: targetID)
+                PreferencesStore.removeSelectedEnvironmentID(for: targetID)
+            }
             serverProfiles[index] = profile
         } else {
             serverProfiles.append(profile)
@@ -177,8 +204,9 @@ final class AppModel {
         PreferencesStore.serverProfiles = serverProfiles
 
         serverSync.save(profile, position: serverProfiles.firstIndex(where: { $0.id == targetID }) ?? 0)
-        if makeActive || selectedProfileID == nil {
-            Task { await selectServerProfile(targetID, forceEnvironmentReset: true) }
+        if reconnect && (makeActive || selectedProfileID == nil || selectedProfileID == targetID) {
+            activateProfile(targetID)
+            scheduleProfileRefresh(reset: true)
         }
         return true
     }
@@ -192,14 +220,7 @@ final class AppModel {
         KeychainStore.deleteCredentials(profileID: profileID)
 
         if selectedProfileID == profileID {
-            selectedProfileID = serverProfiles.first?.id
-            PreferencesStore.selectedProfileID = selectedProfileID
-            token = selectedProfileID.flatMap { KeychainStore.readToken(profileID: $0) } ?? ""
-            customHeaders = selectedProfileID.map { KeychainStore.readCustomHeaders(profileID: $0) } ?? []
-            selectedEnvironmentID = selectedProfileID.flatMap { PreferencesStore.selectedEnvironmentID(for: $0) }
-            environments = []
-            lastHealthStatus = nil
-            environmentError = nil
+            activateProfile(serverProfiles.first?.id)
             await refreshEnvironments(forceEnvironmentReset: true)
         }
     }
@@ -219,14 +240,14 @@ final class AppModel {
     private func applySyncedServers() {
         let profiles = PreferencesStore.serverProfiles
         let active = profiles.first(where: { $0.id == selectedProfileID }) ?? profiles.first
-        let pending = serverSync.pendingCredentials.contains(active?.id ?? "")
+        let pending = serverSync.isPending(active?.id ?? "")
         let newToken = pending ? "" : active.flatMap { KeychainStore.readToken(profileID: $0.id) } ?? ""
         let newHeaders = pending ? [] : active.map { KeychainStore.readCustomHeaders(profileID: $0.id) } ?? []
-        let changed = pending != activeSyncPending || selectedProfile != active || token != newToken || customHeaders != newHeaders || (pending && !environments.isEmpty)
+        let changed = pending != activeSyncPending || selectedProfile?.id != active?.id || selectedProfile?.baseURL != active?.baseURL || token != newToken || customHeaders != newHeaders || (pending && !environments.isEmpty)
         activeSyncPending = pending
         serverProfiles = profiles
         guard changed else { return }
-        syncConnectionRevision += 1
+        connectionRevision += 1
         environmentsLoadToken = UUID()
         selectedProfileID = active?.id
         PreferencesStore.selectedProfileID = active?.id
@@ -236,27 +257,45 @@ final class AppModel {
         selectedEnvironmentID = active.flatMap { PreferencesStore.selectedEnvironmentID(for: $0.id) }
         lastHealthStatus = nil
         environmentError = nil
-        Task { await refreshEnvironments(forceEnvironmentReset: false) }
+        scheduleProfileRefresh(reset: false)
+    }
+
+    private func scheduleProfileRefresh(reset: Bool) {
+        profileRefreshTask?.cancel()
+        profileRefreshTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            await self?.refreshEnvironments(forceEnvironmentReset: reset)
+        }
     }
 
     func selectServerProfile(_ profileID: String, forceEnvironmentReset: Bool = false) async {
         guard selectedProfileID != profileID || forceEnvironmentReset else { return }
 
+        guard serverProfiles.contains(where: { $0.id == profileID }) else { return }
+        activateProfile(profileID)
+        await refreshEnvironments(forceEnvironmentReset: true)
+    }
+
+    private func activateProfile(_ profileID: String?) {
+        profileRefreshTask?.cancel()
+        profileRefreshTask = nil
+        connectionRevision += 1
+        environmentsLoadToken = UUID()
         selectedProfileID = profileID
         PreferencesStore.selectedProfileID = profileID
-        token = KeychainStore.readToken(profileID: profileID) ?? ""
-        customHeaders = KeychainStore.readCustomHeaders(profileID: profileID)
-        selectedEnvironmentID = PreferencesStore.selectedEnvironmentID(for: profileID)
+        activeSyncPending = profileID.map { serverSync.isPending($0) } ?? false
+        token = activeSyncPending ? "" : profileID.flatMap { KeychainStore.readToken(profileID: $0) } ?? ""
+        customHeaders = activeSyncPending ? [] : profileID.map { KeychainStore.readCustomHeaders(profileID: $0) } ?? []
+        selectedEnvironmentID = profileID.flatMap { PreferencesStore.selectedEnvironmentID(for: $0) }
         environments = []
         environmentError = nil
         lastHealthStatus = nil
-        await refreshEnvironments(forceEnvironmentReset: true)
     }
 
     func refreshEnvironments(forceEnvironmentReset: Bool = false) async {
         let loadToken = UUID()
         environmentsLoadToken = loadToken
-        guard selectedProfile != nil else {
+        guard selectedProfile != nil, !waitingForCredentials else {
             isLoadingEnvironments = false
             environmentError = nil
             environments = []
@@ -285,6 +324,7 @@ final class AppModel {
             // The first requests after launch or returning to the app often fail while
             // Wi-Fi or the local network permission wakes up; retry before giving up.
             let loaded = try await Self.retryingConnection {
+                guard !Task.isCancelled, loadToken == self.environmentsLoadToken else { throw CancellationError() }
                 let health: String
                 do {
                     health = try await service.fetchHealthStatus()
@@ -292,6 +332,7 @@ final class AppModel {
                     throw DockhandConnectionStageError(stage: .health, underlying: error)
                 }
                 do {
+                    guard loadToken == self.environmentsLoadToken else { throw CancellationError() }
                     return (health, try await service.fetchEnvironments())
                 } catch {
                     throw DockhandConnectionStageError(stage: .environments, underlying: error)

@@ -18,7 +18,10 @@ struct ServerSyncSettingsView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if !appModel.serverSync.pendingCredentials.isEmpty {
-                Label(String(localized: "Some server credentials are unavailable. Wait for iCloud Keychain or edit the server."), systemImage: "key.icloud")
+                Label(appModel.serverSync.enabled
+                      ? String(localized: "Some server credentials are unavailable. Wait for iCloud Keychain or edit the server.")
+                      : String(localized: "Sync is off. Edit servers with missing credentials to reconnect them."),
+                      systemImage: "key.icloud")
                     .font(.footnote)
             }
             if let error = appModel.serverSync.error {
