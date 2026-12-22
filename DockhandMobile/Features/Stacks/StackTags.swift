@@ -116,14 +116,19 @@ struct StackTagBadges: View {
 
     private var badges: some View {
         ForEach(tags, id: \.name) { tag in
-            Label {
+            let tint = StackTag.tint(tag.color)
+            HStack(spacing: 5) {
+                Circle().fill(tint).frame(width: 7, height: 7)
+                    .accessibilityHidden(true)
                 Text(tag.name)
-            } icon: {
-                Circle().fill(StackTag.tint(tag.color)).frame(width: 8, height: 8)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
             }
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(StackTag.tint(tag.color).opacity(0.13), in: Capsule())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.15), in: Capsule())
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -163,19 +168,25 @@ struct StackTagManager: View {
                                                                  environmentID: env) { appModel.isCurrentScope(scope) }
                                     }
                                 } label: {
-                                    HStack {
+                                    HStack(spacing: 12) {
+                                        tagName(tag)
+                                        Spacer()
                                         Image(systemName: assigned ? "checkmark.circle.fill" : "circle")
-                                        StackTagBadges(tags: [tag])
+                                            .foregroundStyle(assigned ? Color.accentColor : Color.secondary)
                                     }
-                                }.buttonStyle(.borderless)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(assigned ? .isSelected : [])
                             } else {
-                                StackTagBadges(tags: [tag])
+                                tagName(tag)
+                                Spacer()
                             }
-                            Spacer()
                             Menu {
                                 Button("Edit", systemImage: "pencil") { draft = tag }
                                 Button("Delete", systemImage: "trash", role: .destructive) { deletion = tag }
-                            } label: { Image(systemName: "ellipsis.circle").padding(6) }
+                            } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44) }
                             .accessibilityLabel(tag.name)
                         }
                     }
@@ -209,6 +220,15 @@ struct StackTagManager: View {
         .interactiveDismissDisabled(busy)
         .onAppear { if !loaded { run() } }
         .onChange(of: appModel.connectionScope) { dismiss() }
+    }
+
+    private func tagName(_ tag: StackTag) -> some View {
+        HStack(spacing: 12) {
+            Circle().fill(StackTag.tint(tag.color)).frame(width: 12, height: 12)
+                .accessibilityHidden(true)
+            Text(tag.name).font(.body).foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func run(_ change: ((DockhandService, Int) async throws -> Void)? = nil) {

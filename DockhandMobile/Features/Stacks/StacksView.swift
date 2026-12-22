@@ -256,10 +256,23 @@ private struct StackRow: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(stack.status == "running" ? .green : .secondary)
             }
-            StackTagBadges(tags: tags)
-            Text(stack.servicesCount.localizedServicesCountText)
+            let services = Text(stack.servicesCount.localizedServicesCountText)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if tags.isEmpty {
+                services
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        services
+                        StackTagBadges(tags: tags)
+                    }.fixedSize()
+                    VStack(alignment: .leading, spacing: 6) {
+                        services
+                        StackTagBadges(tags: tags)
+                    }
+                }
+            }
         }
         .padding(.vertical, 4)
     }
