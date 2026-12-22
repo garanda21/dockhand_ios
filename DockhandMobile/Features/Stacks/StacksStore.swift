@@ -20,6 +20,7 @@ private struct DeploymentMonitoringLost: LocalizedError {
 @MainActor
 @Observable
 final class StacksStore {
+    var tags = StackTags()
     var stacks: [Components.Schemas.StackSummary] = []
     private var listLoadToken = UUID()
     private var loadedListScopeID: String?
@@ -41,6 +42,7 @@ final class StacksStore {
         isLoading = false
         if loadedListScopeID != scope {
             stacks = []
+            tags = StackTags()
             loadedListScopeID = scope
         }
         error = nil
@@ -57,6 +59,10 @@ final class StacksStore {
             let loaded = try await service.fetchStacks(environmentID: environmentID)
             guard listLoadToken == token, scope == appModel.connectionLoadID, !Task.isCancelled else { return }
             stacks = loaded.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            isLoading = false
+            let metadata = try? await service.stackTags(environmentID: environmentID)
+            guard listLoadToken == token, scope == appModel.connectionLoadID, !Task.isCancelled else { return }
+            tags = metadata ?? StackTags()
         } catch {
             guard listLoadToken == token, scope == appModel.connectionLoadID, !error.isDockhandCancellation else { return }
             self.error = DockhandConnectionStageError(stage: .selectedEnvironment, underlying: error).dockhandUserFacingMessage

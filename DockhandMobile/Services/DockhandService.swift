@@ -1696,6 +1696,21 @@ struct DockhandService {
         }
     }
 
+    func stackResource<T: Decodable & Sendable>(_ type: T.Type, path: String, environmentID: Int? = nil,
+                                                method: String = "GET", body: Data? = nil) async throws -> T {
+        var url = baseURL.appending(path: path)
+        if let environmentID { url.append(queryItems: [.init(name: "env", value: String(environmentID))]) }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.httpBody = body
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        authorize(&request)
+        let (data, response) = try await send(request)
+        try Self.validateResponse(response, data: data)
+        return try JSONDecoder().decode(type, from: data)
+    }
+
     private func performJSONRequest(
         path: String,
         method: String,

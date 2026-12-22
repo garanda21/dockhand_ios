@@ -426,6 +426,18 @@ components:
           type: string
         sourceType:
           type: [string, "null"]
+        labelTags:
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/StackLabelTag"
+    StackLabelTag:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        color:
+          type: [string, "null"]
     StackContainerDetail:
       type: object
       required:

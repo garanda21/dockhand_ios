@@ -1,6 +1,126 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Use a unique name with up to 32 letters (A–Z), digits, spaces or _ . / -": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa un nombre único de hasta 32 caracteres con letras (A–Z), números, espacios o _ . / -"
+          }
+        }
+      }
+    },
+    "Delete “%@” from the entire server?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar «%@» de todo el servidor?"
+          }
+        }
+      }
+    },
+    "Delete server tag?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar la etiqueta del servidor?"
+          }
+        }
+      }
+    },
+    "Editing or deleting a tag affects all stacks and containers on this server.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar o eliminar una etiqueta afecta a todos los stacks y contenedores de este servidor."
+          }
+        }
+      }
+    },
+    "Edit dockhand.tags in Compose to change these labels.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edita dockhand.tags en Compose para cambiar estas etiquetas."
+          }
+        }
+      }
+    },
+    "Compose labels": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiquetas de Compose"
+          }
+        }
+      }
+    },
+    "Color": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        }
+      }
+    },
+    "Edit tag": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar etiqueta"
+          }
+        }
+      }
+    },
+    "New tag": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva etiqueta"
+          }
+        }
+      }
+    },
+    "All tags": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las etiquetas"
+          }
+        }
+      }
+    },
+    "Manage tags": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionar etiquetas"
+          }
+        }
+      }
+    },
+    "Server tags": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etiquetas del servidor"
+          }
+        }
+      }
+    },
     "Progress unavailable. The deployment may still be running. Check the stack before deploying again." : {
       "localizations" : {
         "es" : {

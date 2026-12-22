@@ -737,6 +737,7 @@ public enum Components {
             public var status: Swift.String
             /// - Remark: Generated from `#/components/schemas/StackSummary/sourceType`.
             public var sourceType: Swift.String?
+            public var labelTags: [Components.Schemas.StackLabelTag]?
             /// Creates a new `StackSummary`.
             ///
             /// - Parameters:
@@ -750,13 +751,15 @@ public enum Components {
                 containers: [Swift.String],
                 containerDetails: [Components.Schemas.StackContainerDetail],
                 status: Swift.String,
-                sourceType: Swift.String? = nil
+                sourceType: Swift.String? = nil,
+                labelTags: [Components.Schemas.StackLabelTag]? = nil
             ) {
                 self.name = name
                 self.containers = containers
                 self.containerDetails = containerDetails
                 self.status = status
                 self.sourceType = sourceType
+                self.labelTags = labelTags
             }
             public enum CodingKeys: String, CodingKey {
                 case name
@@ -764,6 +767,16 @@ public enum Components {
                 case containerDetails
                 case status
                 case sourceType
+                case labelTags
+            }
+        }
+        public struct StackLabelTag: Codable, Hashable, Sendable {
+            public var name: Swift.String
+            public var color: Swift.String?
+
+            public init(name: Swift.String, color: Swift.String? = nil) {
+                self.name = name
+                self.color = color
             }
         }
         /// - Remark: Generated from `#/components/schemas/StackContainerDetail`.
