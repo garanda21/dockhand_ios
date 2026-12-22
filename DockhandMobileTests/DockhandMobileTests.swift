@@ -615,6 +615,56 @@ final class DockhandMobileTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testDeploymentRecoveryNeverRepeatsThePost() async {
+        for host in ["recover", "offline", "denied", "empty", "git", "missing", "ordered", "conflict"] {
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [DeploymentRecoveryProtocol.self]
+            let session = URLSession(configuration: config)
+            defer { session.invalidateAndCancel() }
+            let model = AppModel(session: session)
+            let profile = DockhandServerProfile(name: "Test", baseURL: "https://\(host).test")
+            model.serverProfiles = [profile]
+            model.selectedProfileID = profile.id
+            model.selectedEnvironmentID = 1
+            model.environments = [makeEnvironment(publicIP: nil)]
+            let store = StacksStore()
+            DeploymentRecoveryProtocol.counts.withLock { $0 = (0, 0) }
+            await store.redeploy(
+                stack: .init(name: "demo", containers: [], containerDetails: [], status: "running",
+                             sourceType: host == "git" ? "Git" : "compose"),
+                appModel: model, options: .init(pull: false)
+            )
+            let counts = DeploymentRecoveryProtocol.counts.withLock { $0 }
+            XCTAssertEqual(counts.posts, 1, host)
+            XCTAssertFalse(store.hasPendingAction, host)
+            switch host {
+            case "recover":
+                XCTAssertEqual(counts.polls, 3)
+                XCTAssertEqual(store.redeployStatus, .complete)
+                XCTAssertEqual(store.redeployOutput, ["Started"])
+            case "offline", "denied":
+                XCTAssertEqual(counts.polls, host == "offline" ? 4 : 1)
+                XCTAssertEqual(store.redeployStatus, .monitoringLost)
+                XCTAssertNotNil(store.redeployError)
+            case "empty":
+                XCTAssertEqual(store.redeployStatus, .complete)
+                XCTAssertTrue(store.redeployOutput.isEmpty)
+            case "git", "conflict":
+                XCTAssertEqual(store.redeployStatus, .failed)
+                XCTAssertEqual(store.redeployError, "Deploy failed")
+                XCTAssertEqual(store.redeployOutput, ["Building", "Build failed"])
+            case "missing":
+                XCTAssertEqual(store.redeployStatus, .failed)
+                XCTAssertEqual(store.redeployError, "Image unavailable")
+            case "ordered":
+                XCTAssertEqual(store.redeployStatus, .complete)
+                XCTAssertEqual(store.redeployOutput, ["Preparing", "A", "B", "A", "C", "Done"])
+            default: XCTFail(host)
+            }
+        }
+    }
+
     func testComposeRedeployKeepsEndpointEnvironmentAndAllOptions() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [GitDeploymentURLProtocol.self]
@@ -697,13 +747,13 @@ final class DockhandMobileTests: XCTestCase {
         XCTAssertThrowsError(try service.makeGitStackDeployRequest(stack: .init(id: 20, stackName: "beszel", environmentId: 2), environmentID: 1))
     }
 
-    func testGitDeploymentResponsesRequireSuccessfulResultOrJobID() throws {
-        XCTAssertEqual(try DockhandService.decodeGitStackDeployResponse(Data(#"{"jobId":"git-job"}"#.utf8)), .job("git-job"))
-        if case .completed(let result) = try DockhandService.decodeGitStackDeployResponse(Data(#"{"success":true,"output":"Deployed"}"#.utf8)) {
+    func testDeploymentResponsesRequireResultOrJobID() throws {
+        XCTAssertEqual(try DockhandService.decodeStackDeployResponse(Data(#"{"jobId":"git-job"}"#.utf8)), .job("git-job"))
+        if case .completed(let result) = try DockhandService.decodeStackDeployResponse(Data(#"{"success":true,"output":"Deployed"}"#.utf8)) {
             XCTAssertEqual(result.output, "Deployed")
         } else { XCTFail("Expected completed result") }
-        for payload in [#"{"success":false,"error":"Git sync failed"}"#, #"{}"#, #"{"jobId":""}"#, #"{"success":true,"error":"Deployment failed"}"#] {
-            XCTAssertThrowsError(try DockhandService.decodeGitStackDeployResponse(Data(payload.utf8)))
+        for payload in [#"{}"#, #"{"jobId":""}"#] {
+            XCTAssertThrowsError(try DockhandService.decodeStackDeployResponse(Data(payload.utf8)))
         }
     }
 
@@ -1653,6 +1703,62 @@ final class DockhandMobileTests: XCTestCase {
             publicIp: publicIP,
             createdAt: "2026-07-05T00:00:00Z"
         )
+    }
+}
+
+private final class DeploymentRecoveryProtocol: URLProtocol, @unchecked Sendable {
+    static let counts = Mutex((posts: 0, polls: 0))
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let url = request.url!
+        let payload: String
+        var status = 200
+        switch (request.httpMethod, url.path) {
+        case ("GET", "/api/git/stacks"):
+            payload = #"[{"id":7,"stackName":"demo","environmentId":1}]"#
+        case ("POST", "/api/git/stacks/7/deploy"), ("POST", "/api/stacks/demo/deploy"):
+            Self.counts.withLock { $0.posts += 1 }
+            XCTAssertEqual(url.path.contains("/git/"), url.host == "git.test")
+            switch url.host {
+            case "empty.test": payload = #"{"success":true}"#
+            case "git.test": payload = #"{"success":false,"error":"Deploy failed","output":"Building\nBuild failed"}"#
+            case "conflict.test": payload = #"{"success":true,"error":"Deploy failed","output":"Building\nBuild failed"}"#
+            default: payload = #"{"jobId":"existing"}"#
+            }
+        case ("GET", "/api/jobs/existing"):
+            let poll = Self.counts.withLock { $0.polls += 1; return $0.polls }
+            switch url.host {
+            case "offline.test",
+                 "recover.test" where poll == 1:
+                client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                return
+            case "recover.test" where poll == 2:
+                status = 503
+                payload = #"{"error":"Unavailable"}"#
+            case "denied.test":
+                status = 403
+                payload = #"{"error":"Forbidden"}"#
+            case "missing.test":
+                payload = #"{"status":"error","lines":[{"event":"progress","data":{"status":"Image unavailable"}}]}"#
+            case "ordered.test":
+                payload = #"{"status":"done","lines":[{"data":{"line":"Preparing\nA  \r\nA\nC"}}],"result":{"success":true,"output":"A\nB\nA\nC\nDone"}}"#
+            default:
+                payload = #"{"status":"done","lines":[],"result":{"status":"complete","output":"Started"}}"#
+            }
+        case ("GET", "/api/stacks"): payload = "[]"
+        default:
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(payload.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }
 

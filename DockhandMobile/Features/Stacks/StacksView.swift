@@ -838,6 +838,21 @@ private struct StackContainerCard: View {
     }
 }
 
+private struct StopMonitoringButton: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
+
+    var body: some View {
+        Button("Stop monitoring") { confirming = true }
+            .confirmationDialog("Stop monitoring?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Stop monitoring") { dismiss() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Closing this window does not stop the deployment on the server.")
+            }
+    }
+}
+
 private struct StackRedeploySheet: View {
     @Binding var options: StackDeployOptions
     let store: StacksStore
@@ -867,7 +882,9 @@ private struct StackRedeploySheet: View {
             .navigationTitle("Redeploy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if showsProgress && store.redeployStatus != .deploying {
+                if store.redeployStatus == .deploying {
+                    ToolbarItem(placement: .topBarTrailing) { StopMonitoringButton() }
+                } else if showsProgress {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .close) { dismiss() }
                     }
@@ -961,7 +978,7 @@ private struct StackRedeploySheet: View {
                 ComposeConsole(lines: store.redeployOutput, deploying: store.redeployStatus == .deploying)
             }
 
-            if store.redeployStatus == .failed || store.redeployStatus == .cancelled {
+            if store.redeployStatus == .failed {
                 Button(action: startDeploy) {
                     Label("Retry", systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
@@ -983,7 +1000,7 @@ private struct StackRedeploySheet: View {
         case .failed:
             Image(systemName: "xmark.circle.fill")
                 .foregroundStyle(.red)
-        case .cancelled:
+        case .cancelled, .monitoringLost:
             Image(systemName: "pause.circle.fill")
                 .foregroundStyle(.orange)
         case .idle:
@@ -1002,6 +1019,7 @@ private struct StackRedeploySheet: View {
         case .complete: return String(localized: "Redeploy completed")
         case .failed: return String(localized: "Redeploy failed")
         case .cancelled: return String(localized: "Monitoring cancelled")
+        case .monitoringLost: return String(localized: "Monitoring interrupted")
         }
     }
 
@@ -1140,7 +1158,7 @@ private struct StackCreationView: View {
                         if let message {
                             statusCard(message, symbol: "exclamationmark.circle", color: .red)
                         }
-                        if isCreated && !isWorking {
+                        if isCreated && !isWorking && stacksStore.redeployStatus != .monitoringLost {
                             statusCard(String(localized: "The stack has been created. You can close this form or retry starting it."),
                                        symbol: "checkmark.circle", color: .green)
                         }
@@ -1164,9 +1182,12 @@ private struct StackCreationView: View {
             .navigationTitle("Create stack")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
-                if !isWorking { creationActions }
+                if !isWorking && !(isCreated && stacksStore.redeployStatus == .monitoringLost) { creationActions }
             }
             .toolbar {
+                if isCreated && isWorking && stacksStore.redeployStatus == .deploying {
+                    ToolbarItem(placement: .topBarTrailing) { StopMonitoringButton() }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(isCreated ? String(localized: "Done") : String(localized: "Cancel")) { dismiss() }
                         .disabled(isWorking)
