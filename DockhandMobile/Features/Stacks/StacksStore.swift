@@ -82,54 +82,32 @@ final class StacksStore {
               let environmentID = appModel.selectedEnvironment?.id,
               !hasPendingAction else { return }
         let scope = appModel.connectionScope
-        let tracksProgress = stack.isGitStack || options.pull
 
         activeStackActionID = stackActionID(for: .redeploy, stackName: stack.name)
         error = nil
         resetRedeployProgress()
-        if tracksProgress {
-            redeployStatus = .deploying
-            redeploySteps.append(String(localized: "Starting redeploy…"))
-        }
+        redeployStatus = .deploying
+        redeploySteps.append(String(localized: "Starting redeploy…"))
         defer { activeStackActionID = nil }
 
         do {
             let service = appModel.service(baseURL: baseURL)
-            if tracksProgress {
-                let result: StackRedeployResult
-                let start: StackRedeployStartResult
-                if stack.isGitStack {
-                    let gitStack = try await service.resolveGitStack(name: stack.name, environmentID: environmentID)
-                    try Task.checkCancellation()
-                    // A server/environment switch during resolution must never deploy another stack.
-                    guard appModel.isCurrentScope(scope) else { throw CancellationError() }
-                    start = try await service.startGitStackRedeploy(stack: gitStack, environmentID: environmentID)
-                } else {
-                    start = try await service.startStackRedeploy(
-                        stackName: stack.name,
-                        environmentID: environmentID,
-                        options: options
-                    )
-                }
-                switch start {
-                case .completed(let completed):
-                    result = completed
-                case .job(let jobID):
-                    result = try await watchStackRedeployJob(jobID, service: service, appModel: appModel, scope: scope)
-                }
+            let start: StackRedeployStartResult
+            if stack.isGitStack {
+                let gitStack = try await service.resolveGitStack(name: stack.name, environmentID: environmentID)
                 try Task.checkCancellation()
-                applyRedeployResult(result)
-                redeployStatus = .complete
-                redeploySteps.append(String(localized: "Redeploy completed"))
+                // A server/environment switch during resolution must never deploy another stack.
+                guard appModel.isCurrentScope(scope) else { throw CancellationError() }
+                start = try await service.startGitStackRedeploy(stack: gitStack, environmentID: environmentID)
             } else {
-                try await service.redeployStack(
+                start = try await service.startStackRedeploy(
                     stackName: stack.name,
                     environmentID: environmentID,
                     options: options
                 )
             }
-            try Task.checkCancellation()
-            guard appModel.isCurrentScope(scope) else { throw CancellationError() }
+            try await finishDeployment(start, service: service, appModel: appModel, scope: scope)
+            redeploySteps.append(String(localized: "Redeploy completed"))
             actionMessage = String(
                 format: String(localized: "%@ redeployed"),
                 locale: Locale.current,
@@ -148,16 +126,12 @@ final class StacksStore {
             await load(appModel: appModel)
         } catch {
             if error.isDockhandCancellation || !appModel.isCurrentScope(scope) {
-                if tracksProgress {
-                    redeployStatus = .cancelled
-                    redeploySteps.append(String(localized: "Progress monitoring cancelled"))
-                }
+                redeployStatus = .cancelled
+                redeploySteps.append(String(localized: "Progress monitoring cancelled"))
                 return
             }
-            if tracksProgress {
-                redeployStatus = .failed
-                redeployError = error.dockhandUserFacingMessage
-            }
+            redeployStatus = .failed
+            redeployError = error.dockhandUserFacingMessage
             self.error = error.dockhandUserFacingMessage
         }
     }
@@ -173,18 +147,7 @@ final class StacksStore {
         defer { activeStackActionID = nil }
         do {
             let start = try await service.startStackRedeploy(stackName: name, environmentID: environmentID, options: options)
-            let result: StackRedeployResult
-            switch start {
-            case .completed(let completed): result = completed
-            case .job(let id): result = try await watchStackRedeployJob(id, service: service, appModel: appModel, scope: scope)
-            }
-            try Task.checkCancellation()
-            guard appModel.isCurrentScope(scope) else { throw CancellationError() }
-            guard result.success == true, result.error == nil else {
-                throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
-            }
-            applyRedeployResult(result)
-            redeployStatus = .complete
+            try await finishDeployment(start, service: service, appModel: appModel, scope: scope)
         } catch {
             redeployStatus = error.isDockhandCancellation ? .cancelled : .failed
             redeployError = error.dockhandUserFacingMessage
@@ -197,6 +160,24 @@ final class StacksStore {
         redeploySteps = []
         redeployOutput = []
         redeployError = nil
+    }
+
+    private func finishDeployment(_ start: StackRedeployStartResult, service: DockhandService,
+                                  appModel: AppModel, scope: DockhandConnectionScope) async throws {
+        let result: StackRedeployResult
+        switch start {
+        case .completed(let completed): result = completed
+        case .job(let id):
+            result = try await watchStackRedeployJob(id, service: service, appModel: appModel, scope: scope)
+        }
+        try Task.checkCancellation()
+        guard appModel.isCurrentScope(scope) else { throw CancellationError() }
+        applyRedeployResult(result)
+        guard result.success == true || (result.success == nil && result.status == "complete"),
+              result.error == nil else {
+            throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
+        }
+        redeployStatus = .complete
     }
 
     private func watchStackRedeployJob(
@@ -231,7 +212,8 @@ final class StacksStore {
                 guard let result = snapshot.result else {
                     throw DockhandServiceError.invalidResponse
                 }
-                if snapshot.status == "error" || result.success != true || result.error != nil {
+                if snapshot.status == "error" {
+                    applyRedeployResult(result)
                     throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
                 }
                 return result
@@ -243,7 +225,16 @@ final class StacksStore {
 
     private func applyRedeployResult(_ result: StackRedeployResult) {
         guard let output = result.output, !output.isEmpty else { return }
-        redeployOutput = cleanRedeployOutput(output)
+        // The final transcript can repeat all or part of the live output.
+        // Match occurrences so repeated Compose lines retain their multiplicity.
+        var seen = Dictionary(redeployOutput.map { ($0, 1) }, uniquingKeysWith: +)
+        for line in cleanRedeployOutput(output) {
+            if seen[line, default: 0] > 0 {
+                seen[line, default: 0] -= 1
+            } else {
+                redeployOutput.append(line)
+            }
+        }
     }
 
     private func cleanRedeployOutput(_ output: String) -> [String] {

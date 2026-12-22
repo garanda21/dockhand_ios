@@ -569,6 +569,52 @@ final class DockhandMobileTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testRedeployStreamsBeforeCompletionWithAndWithoutPull() async {
+        enum Scenario: CaseIterable { case success, failure, scopeChange, cancellation }
+        for scenario in Scenario.allCases {
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [ComposeProgressProtocol.self]
+            let session = URLSession(configuration: config)
+            defer { session.invalidateAndCancel() }
+            let model = AppModel(session: session)
+            let profile = DockhandServerProfile(name: "Compose", baseURL: "https://compose.test")
+            model.serverProfiles = [profile]
+            model.selectedProfileID = profile.id
+            model.selectedEnvironmentID = 1
+            model.environments = [makeEnvironment(publicIP: nil)]
+            let store = StacksStore()
+            let secondPoll = ComposeProgressProtocol.prepare()
+            let task = Task {
+                await store.redeploy(
+                    stack: .init(name: "demo", containers: [], containerDetails: [], status: "running"),
+                    appModel: model, options: .init(pull: scenario == .failure)
+                )
+            }
+            await fulfillment(of: [secondPoll], timeout: 5)
+            XCTAssertEqual(store.redeployStatus, .deploying)
+            XCTAssertEqual(store.redeployOutput, ["app Creating", "app Creating"])
+            XCTAssertTrue(store.hasPendingAction)
+            if scenario == .scopeChange { model.selectedEnvironmentID = 3 }
+            if scenario == .cancellation { task.cancel() }
+            ComposeProgressProtocol.finish(failed: scenario == .failure)
+            await task.value
+            XCTAssertFalse(store.hasPendingAction)
+            switch scenario {
+            case .success:
+                XCTAssertEqual(store.redeployStatus, .complete)
+                XCTAssertEqual(store.redeployOutput, ["app Creating", "app Creating", "app Created", "app Started"])
+            case .failure:
+                XCTAssertEqual(store.redeployStatus, .failed)
+                XCTAssertEqual(store.redeployError, "Start failed")
+                XCTAssertEqual(store.redeployOutput, ["app Creating", "app Creating", "app Created", "app Failed"])
+            case .scopeChange, .cancellation:
+                XCTAssertEqual(store.redeployStatus, .cancelled)
+                XCTAssertEqual(store.redeployOutput, ["app Creating", "app Creating"])
+            }
+        }
+    }
+
     func testComposeRedeployKeepsEndpointEnvironmentAndAllOptions() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [GitDeploymentURLProtocol.self]
@@ -576,7 +622,7 @@ final class DockhandMobileTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let service = DockhandService(baseURL: URL(string: "https://dockhand.test")!, token: "test", session: session)
         let options = StackDeployOptions(pull: false, build: true, forceRecreate: true)
-        try await service.redeployStack(stackName: "local-stack", environmentID: 2, options: options)
+        _ = try await service.startStackRedeploy(stackName: "local-stack", environmentID: 2, options: options)
         let start = try await service.startStackRedeploy(stackName: "local-stack", environmentID: 2, options: StackDeployOptions(pull: true, build: true, forceRecreate: true))
         guard case .completed(let result) = start else { return XCTFail("Expected compose success") }
         XCTAssertEqual(result.success, true)
@@ -1607,6 +1653,64 @@ final class DockhandMobileTests: XCTestCase {
             publicIp: publicIP,
             createdAt: "2026-07-05T00:00:00Z"
         )
+    }
+}
+
+private final class ComposeProgressProtocol: URLProtocol, @unchecked Sendable {
+    private struct State {
+        var polls = 0
+        var secondPoll = XCTestExpectation(description: "First snapshot consumed")
+        var failed: Bool?
+    }
+    private static let state = Mutex(State())
+
+    static func prepare() -> XCTestExpectation {
+        state.withLock {
+            $0 = State()
+            return $0.secondPoll
+        }
+    }
+
+    static func finish(failed: Bool) {
+        state.withLock { $0.failed = failed }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let payload: String
+        switch (request.httpMethod, request.url?.path) {
+        case ("POST", "/api/stacks/demo/deploy"):
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
+            payload = #"{"jobId":"demo-job"}"#
+        case ("GET", "/api/jobs/demo-job"):
+            let failed = Self.state.withLock {
+                $0.polls += 1
+                if $0.polls == 2 { $0.secondPoll.fulfill() }
+                return $0.failed
+            }
+            let first = #"{"event":"progress","data":{"line":"\u001b[32mapp Creating\u001b[0m\r\napp Creating"}}"#
+            let next = #"{"event":"progress","data":{"line":"app Created"}}"#
+            switch failed {
+            case nil:
+                payload = #"{"status":"running","lines":[\#(first)]}"#
+            case true:
+                payload = #"{"status":"error","lines":[\#(first),\#(next)],"result":{"success":false,"error":"Start failed","output":"app Failed"}}"#
+            case false:
+                payload = #"{"status":"done","lines":[\#(first),\#(next)],"result":{"success":true,"output":"app Creating\napp Creating\napp Created\napp Started"}}"#
+            }
+        case ("GET", "/api/stacks"): payload = "[]"
+        default:
+            client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
+            return
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(payload.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }
 

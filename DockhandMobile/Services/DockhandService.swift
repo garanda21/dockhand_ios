@@ -1519,32 +1519,6 @@ struct DockhandService {
         throw DockhandServiceError.invalidResponse
     }
 
-    func redeployStack(
-        stackName: String,
-        environmentID: Int,
-        options: StackDeployOptions
-    ) async throws {
-        let encodedName = stackName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? stackName
-        let response = try await performJSONRequest(
-            path: "/api/stacks/\(encodedName)/deploy",
-            method: "POST",
-            environmentID: environmentID,
-            body: [
-                "pull": options.pull,
-                "build": options.build,
-                "forceRecreate": options.forceRecreate
-            ]
-        )
-
-        if response["success"] as? Bool == true || response["status"] as? String == "complete" {
-            return
-        }
-        if let error = response["error"] as? String, !error.isEmpty {
-            throw DockhandServiceError.message(error)
-        }
-        throw DockhandServiceError.invalidResponse
-    }
-
     func startStackRedeploy(
         stackName: String,
         environmentID: Int,
@@ -1584,9 +1558,6 @@ struct DockhandService {
         }
 
         let result = try JSONDecoder().decode(StackRedeployResult.self, from: data)
-        if result.success == false || result.error != nil {
-            throw DockhandServiceError.message(result.error ?? "Stack redeploy failed")
-        }
         return .completed(result)
     }
 
