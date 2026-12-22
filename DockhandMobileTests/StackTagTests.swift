@@ -3,6 +3,32 @@ import XCTest
 @testable import DockhandMobile
 
 final class StackTagTests: XCTestCase {
+    @MainActor
+    func testStackListSurvivesUnavailableCatalogAndDropsPreviousScope() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [TagProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let model = AppModel(session: session)
+        let store = StacksStore()
+        model.environments = [.init(id: 8, name: "Lab", port: 2375, _protocol: "tcp", icon: "server",
+                                    collectActivity: false, collectMetrics: false, highlightChanges: false,
+                                    labels: [], connectionType: "socket", socketPath: "", createdAt: "now")]
+        model.selectedEnvironmentID = 8
+        for host in ["tags", "legacy"] {
+            let profile = DockhandServerProfile(name: host, baseURL: "https://\(host).test")
+            model.serverProfiles = [profile]
+            model.selectedProfileID = profile.id
+            let api = DockhandService(baseURL: URL(string: profile.baseURL)!, token: "test", session: session)
+            await store.load(appModel: model, service: api)
+            XCTAssertNil(store.error)
+            XCTAssertEqual(store.stacks.map(\.name), ["demo"])
+            XCTAssertEqual(store.tags.catalog.count, host == "tags" ? 1 : 0)
+            XCTAssertEqual(store.stacks.flatMap { store.tags.visible(on: $0).map(\.name) },
+                           host == "tags" ? ["Compose", "Test"] : ["Compose"])
+        }
+    }
+
     func testNamesAndPalette() {
         XCTAssertEqual(StackTag.normalized("  web   api/v1.0 "), "web api/v1.0")
         for value in ["", "x:y", "abc!", String(repeating: "a", count: 33)] {
@@ -46,9 +72,17 @@ private final class TagProtocol: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let url = request.url!
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test")
+        if url.host == "legacy.test", url.path != "/api/stacks" {
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil,
+                                                                  headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         if url.path != "/api/tags" { XCTAssertEqual(url.query, "env=8") }
         let payload: String
         switch (request.httpMethod, url.path) {
+        case ("GET", "/api/stacks"):
+            payload = #"[{"name":"demo","containers":[],"containerDetails":[],"status":"running","labelTags":[{"name":"Compose"}]}]"#
         case ("GET", "/api/tags"): payload = #"{"tags":[{"id":3,"name":"Test","color":"green"}]}"#
         case ("GET", "/api/stack-tags"): payload = #"{"demo":[3]}"#
         case ("GET", "/api/stacks/demo/tags"): payload = #"{"tagIds":[3]}"#
@@ -68,7 +102,7 @@ private final class TagProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
-                                                              headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+                                                              headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(payload.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
