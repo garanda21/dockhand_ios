@@ -10,11 +10,29 @@ struct StacksView: View {
     @State private var searchText = ""
     @State private var creationTarget: StackCreationTarget?
 
+    @State private var tagTarget: StackCreationTarget?
+    @State private var tagFilter: String?
+
+    private var availableTags: [String] {
+        let names = store.stacks.flatMap { store.tags.visible(on: $0).map(\.name) }
+        return Set(names).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
     private var filteredStacks: [Components.Schemas.StackSummary] {
         let filtered = store.stacks.filter {
-            stateFilter.matches($0.status) && searchText.isSearchMatch(in: [$0.name])
+            let names = store.tags.visible(on: $0).map(\.name)
+            return stateFilter.matches($0.status) && searchText.isSearchMatch(in: [$0.name] + names)
+                && (tagFilter.map { names.contains($0) } ?? true)
         }
         switch sort {
+        case .tags:
+            return filtered.sorted {
+                let lhs = store.tags.visible(on: $0).map(\.name).joined(separator: ", ")
+                let rhs = store.tags.visible(on: $1).map(\.name).joined(separator: ", ")
+                if lhs.isEmpty != rhs.isEmpty { return !lhs.isEmpty }
+                let order = lhs.localizedCaseInsensitiveCompare(rhs)
+                return order == .orderedSame ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : order == .orderedAscending
+            }
         case .name:
             return filtered.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         case .state:
@@ -52,6 +70,9 @@ struct StacksView: View {
                 }
             }
 
+            if let tagFilter {
+                Button { self.tagFilter = nil } label: { Label(tagFilter, systemImage: "xmark.circle.fill") }
+            }
             Section("Stacks") {
                 if appModel.isLoadingEnvironments && appModel.selectedEnvironment == nil {
                     ProgressView("Loading environments…")
@@ -69,7 +90,7 @@ struct StacksView: View {
                 } else {
                     ForEach(filteredStacks, id: \.name) { stack in
                         NavigationLink(value: stack.name) {
-                            StackRow(stack: stack)
+                            StackRow(stack: stack, tags: store.tags.visible(on: stack))
                         }
                     }
                 }
@@ -78,10 +99,18 @@ struct StacksView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Stacks")
         .searchable(text: $searchText, prompt: Text("Search stacks"))
+        .onChange(of: appModel.connectionScope) { tagFilter = nil }
+        .onChange(of: availableTags) { _, names in
+            if let tagFilter, !names.contains(tagFilter) { self.tagFilter = nil }
+        }
+        .sheet(item: $tagTarget) { target in
+            StackTagManager(appModel: appModel, store: store, scope: target.scope)
+        }
         .sheet(item: $creationTarget) { target in
             StackCreationView(appModel: appModel, stacksStore: store, scope: target.scope) { name in
                 searchText = ""
                 stateFilter = .all
+                tagFilter = nil
                 selection = name
             }
         }
@@ -97,6 +126,21 @@ struct StacksView: View {
 
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button("Manage tags", systemImage: "tag") {
+                        tagTarget = StackCreationTarget(scope: appModel.connectionScope)
+                    }.disabled(appModel.connectionScope.environmentID == nil)
+                    if !availableTags.isEmpty {
+                        Menu("Tags", systemImage: "tag") {
+                            Button { tagFilter = nil } label: {
+                                selectionLabel(String(localized: "All tags"), isSelected: tagFilter == nil)
+                            }
+                            ForEach(availableTags, id: \.self) { name in
+                                Button { tagFilter = name } label: {
+                                    selectionLabel(name, isSelected: tagFilter == name)
+                                }
+                            }
+                        }
+                    }
                     Section("Sort") {
                         ForEach(StackListSort.allCases) { option in
                             Button {
@@ -172,6 +216,7 @@ struct StackDetailColumn: View {
 private enum StackListSort: String, CaseIterable, Identifiable {
     case name
     case state
+    case tags
 
     var id: String { rawValue }
 
@@ -179,12 +224,14 @@ private enum StackListSort: String, CaseIterable, Identifiable {
         switch self {
         case .name: return String(localized: "Name")
         case .state: return String(localized: "State")
+        case .tags: return String(localized: "Tags")
         }
     }
 }
 
 private struct StackRow: View {
     let stack: Components.Schemas.StackSummary
+    let tags: [StackTag]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -196,6 +243,7 @@ private struct StackRow: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(stack.status == "running" ? .green : .secondary)
             }
+            StackTagBadges(tags: tags)
             Text(stack.servicesCount.localizedServicesCountText)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -218,6 +266,7 @@ private struct StackEditorView: View {
     @State private var saveMessage: String?
     @State private var saveMessageIsError = false
     @State private var activePane: EditorPane = .compose
+    @State private var showsTags = false
     @State private var showsRedeploySheet = false
     @State private var showsDownConfirmation = false
     @State private var showsDeleteConfirmation = false
@@ -255,6 +304,19 @@ private struct StackEditorView: View {
                     staleScopeWarning
                 }
 
+                Button { showsTags = true } label: {
+                    HStack {
+                        Label("Tags", systemImage: "tag")
+                        Spacer()
+                        StackTagBadges(tags: store.tags.visible(on: liveStack))
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.padding(12)
+                }
+                .buttonStyle(.glass)
+                .disabled(!isCurrentScope || store.hasPendingAction)
+                .sheet(isPresented: $showsTags) {
+                    StackTagManager(appModel: appModel, store: store, scope: scope, stack: liveStack)
+                }
                 actionBar
                 containersCard
                 editorCard
