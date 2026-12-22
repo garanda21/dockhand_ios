@@ -24,3 +24,13 @@ References:
 - [Git listing route, v1.0.50](https://github.com/Finsys/dockhand/blob/v1.0.50/src/routes/api/git/stacks/%2Bserver.ts)
 
 Validation includes mocked HTTP lookup/deploy/job responses, authentication and request routing, same-name stacks in different environments, ambiguous/missing IDs, permission errors, success/failure decoding, and Git action availability for running/stopped/created stacks. No real server deployment is needed to run these tests.
+
+## Repository browser
+
+Open **Stacks → Git repositories** to browse the server-wide repository list. Connect a remote with its HTTPS or SSH address, default branch and optional credential already saved on the server. Saving a repository registers it in Dockhand. Use **Load branches** in the stack editor to check remote access. Branch lookup needs the server's Git edit permission. A branch can also be entered manually.
+
+Select a repository to list only its stacks in the current environment. **New Git stack** registers a source without starting it. Use a relative Compose path and an optional environment file path. Leave the branch empty to inherit the repository default. **Git settings** updates the source and deployment flags without changing credentials, webhooks, schedules or environment variable overrides.
+
+**Deploy** opens the confirmation sheet. The app reloads the selected source and checks the environment, name, repository, stack ID and displayed configuration before using the existing deployment endpoint. Refresh the list if the source changed. Stopping progress monitoring leaves the deployment running on the server.
+
+The browser does not delete repositories. Dockhand can cascade repository removal to associated stacks in other environments.

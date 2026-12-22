@@ -10,6 +10,7 @@ struct StacksView: View {
     @State private var searchText = ""
     @State private var creationTarget: StackCreationTarget?
 
+    @State private var gitTarget: StackCreationTarget?
     @State private var tagTarget: StackCreationTarget?
     @State private var tagFilter: String?
 
@@ -103,6 +104,12 @@ struct StacksView: View {
         .onChange(of: availableTags) { _, names in
             if let tagFilter, !names.contains(tagFilter) { self.tagFilter = nil }
         }
+        .sheet(item: $gitTarget) { target in
+            if let url = appModel.normalizedBaseURL, let env = target.scope.environmentID, appModel.isCurrentScope(target.scope) {
+                GitBrowser(appModel: appModel, store: store, scope: target.scope,
+                           service: appModel.service(baseURL: url), environmentID: env)
+            }
+        }
         .sheet(item: $tagTarget) { target in
             StackTagManager(appModel: appModel, store: store, scope: target.scope)
         }
@@ -115,6 +122,12 @@ struct StacksView: View {
             }
         }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Git repositories", systemImage: "arrow.triangle.branch") {
+                    gitTarget = StackCreationTarget(scope: appModel.connectionScope)
+                }
+                .disabled(appModel.normalizedBaseURL == nil || appModel.connectionScope.environmentID == nil || store.hasPendingAction)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     creationTarget = StackCreationTarget(scope: appModel.connectionScope)
@@ -915,7 +928,7 @@ private struct StopMonitoringButton: View {
     }
 }
 
-private struct StackRedeploySheet: View {
+struct StackRedeploySheet: View {
     @Binding var options: StackDeployOptions
     let store: StacksStore
     let stackName: String

@@ -90,7 +90,8 @@ final class StacksStore {
         }
     }
 
-    func redeploy(stack: Components.Schemas.StackSummary, appModel: AppModel, options: StackDeployOptions) async {
+    func redeploy(stack: Components.Schemas.StackSummary, appModel: AppModel, options: StackDeployOptions,
+                  expectedSource: GitSource? = nil) async {
         guard let baseURL = appModel.normalizedBaseURL,
               let environmentID = appModel.selectedEnvironment?.id,
               !hasPendingAction else { return }
@@ -106,8 +107,16 @@ final class StacksStore {
         do {
             let service = appModel.service(baseURL: baseURL)
             let start: StackRedeployStartResult
+            guard expectedSource == nil || stack.isGitStack else { throw DockhandServiceError.invalidResponse }
             if stack.isGitStack {
-                let gitStack = try await service.resolveGitStack(name: stack.name, environmentID: environmentID)
+                let gitStack: GitStackDeployment
+                if let expectedSource {
+                    guard expectedSource.stackName == stack.name else { throw DockhandServiceError.invalidResponse }
+                    try await service.verifySource(expectedSource, environmentID: environmentID)
+                    gitStack = GitStackDeployment(id: expectedSource.id, stackName: stack.name, environmentId: environmentID)
+                } else {
+                    gitStack = try await service.resolveGitStack(name: stack.name, environmentID: environmentID)
+                }
                 try Task.checkCancellation()
                 // A server/environment switch during resolution must never deploy another stack.
                 guard appModel.isCurrentScope(scope) else { throw CancellationError() }

@@ -1,6 +1,216 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "None": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna"
+          }
+        }
+      }
+    },
+    "A stack with this name already exists.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya existe un stack con este nombre."
+          }
+        }
+      }
+    },
+    "Git settings changed. Refresh and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ajustes de Git han cambiado. Actualiza la lista y vuelve a intentarlo."
+          }
+        }
+      }
+    },
+    "Saving changes the Git settings. Choose Deploy separately to start the stack.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar modifica los ajustes de Git. Pulsa Desplegar después para iniciar el stack."
+          }
+        }
+      }
+    },
+    "Use lowercase stack names and paths relative to the repository. Leave the branch blank to inherit the repository default.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa nombres en minúsculas y rutas relativas al repositorio. Deja la rama vacía para usar la predeterminada."
+          }
+        }
+      }
+    },
+    "Optional env file path": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruta del archivo de entorno (opcional)"
+          }
+        }
+      }
+    },
+    "Compose path": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruta de Compose"
+          }
+        }
+      }
+    },
+    "No branches found": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontraron ramas"
+          }
+        }
+      }
+    },
+    "Choose branch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir rama"
+          }
+        }
+      }
+    },
+    "Load branches": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargar ramas"
+          }
+        }
+      }
+    },
+    "Branch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rama"
+          }
+        }
+      }
+    },
+    "Git settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes de Git"
+          }
+        }
+      }
+    },
+    "New Git stack": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo stack de Git"
+          }
+        }
+      }
+    },
+    "Use HTTPS or SSH. Choose credentials saved in Dockhand instead of pasting tokens into the URL.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa HTTPS o SSH. Elige las credenciales guardadas en Dockhand en lugar de pegar tokens en la URL."
+          }
+        }
+      }
+    },
+    "Git credentials": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credenciales de Git"
+          }
+        }
+      }
+    },
+    "Default branch": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rama predeterminada"
+          }
+        }
+      }
+    },
+    "Repository URL": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL del repositorio"
+          }
+        }
+      }
+    },
+    "Repositories are shared across this server. Stacks are shown for the selected environment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los repositorios se comparten en este servidor. Se muestran los stacks del entorno seleccionado."
+          }
+        }
+      }
+    },
+    "No repositories connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin repositorios conectados"
+          }
+        }
+      }
+    },
+    "Connect repository": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar repositorio"
+          }
+        }
+      }
+    },
+    "Git repositories": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repositorios Git"
+          }
+        }
+      }
+    },
     "Use a unique name with up to 32 letters (A–Z), digits, spaces or _ . / -": {
       "localizations": {
         "es": {
