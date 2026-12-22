@@ -82,22 +82,27 @@ struct GitSourceSettings: Sendable {
         forceRedeploy = source.forceRedeploy ?? false
     }
 
-    var valid: Bool {
-        (branch.isEmpty || GitRepository.validBranch(branch)) && GitSource.validPath(composePath)
-            && (envFilePath.isEmpty || GitSource.validPath(envFilePath))
+    func valid(comparedTo source: GitSource?) -> Bool {
+        let old = source.map { GitSourceSettings($0) }
+        return (branch == old?.branch || branch.isEmpty || GitRepository.validBranch(branch))
+            && (composePath == old?.composePath || GitSource.validPath(composePath))
+            && (envFilePath == old?.envFilePath || envFilePath.isEmpty || GitSource.validPath(envFilePath))
     }
 
-    func body(name: String, repositoryID: Int, environmentID: Int, creating: Bool) throws -> Data {
-        guard name.wholeMatch(of: /[a-z0-9][a-z0-9_-]*/) != nil, valid, repositoryID > 0 else {
+    func body(name: String, repositoryID: Int, environmentID: Int, existing: GitSource?) throws -> Data {
+        guard existing?.stackName == name || name.wholeMatch(of: /[a-z0-9][a-z0-9_-]*/) != nil,
+              valid(comparedTo: existing), repositoryID > 0 else {
             throw DockhandServiceError.invalidResponse
         }
-        var values: [String: Any] = [
-            "composePath": composePath, "buildOnDeploy": buildOnDeploy,
-            "repullImages": repullImages, "forceRedeploy": forceRedeploy, "deployNow": false
-        ]
-        values["branch"] = branch.isEmpty ? NSNull() : branch as Any
-        values["envFilePath"] = envFilePath.isEmpty ? NSNull() : envFilePath as Any
-        if creating {
+        let old = existing.map { GitSourceSettings($0) }
+        var values: [String: Any] = ["deployNow": false]
+        if composePath != old?.composePath { values["composePath"] = composePath }
+        if buildOnDeploy != old?.buildOnDeploy { values["buildOnDeploy"] = buildOnDeploy }
+        if repullImages != old?.repullImages { values["repullImages"] = repullImages }
+        if forceRedeploy != old?.forceRedeploy { values["forceRedeploy"] = forceRedeploy }
+        if branch != old?.branch { values["branch"] = branch.isEmpty ? NSNull() : branch as Any }
+        if envFilePath != old?.envFilePath { values["envFilePath"] = envFilePath.isEmpty ? NSNull() : envFilePath as Any }
+        if existing == nil {
             values["stackName"] = name
             values["repositoryId"] = repositoryID
             values["environmentId"] = environmentID
@@ -145,7 +150,7 @@ extension DockhandService {
     func saveGitSource(_ settings: GitSourceSettings, name: String, repositoryID: Int, environmentID: Int,
                        existing: GitSource?, current: @MainActor @Sendable () -> Bool) async throws -> GitSource {
         let body = try settings.body(name: name, repositoryID: repositoryID, environmentID: environmentID,
-                                     creating: existing == nil)
+                                     existing: existing)
         if let existing {
             guard existing.environmentId == environmentID, existing.repositoryId == repositoryID,
                   existing.stackName == name else { throw DockhandServiceError.invalidResponse }
@@ -292,6 +297,7 @@ private struct ConnectRepository: View {
     private func save() {
         guard !saving else { return }
         saving = true
+        message = nil
         Task {
             defer { saving = false }
             guard appModel.isCurrentScope(scope) else { return }
@@ -354,8 +360,11 @@ private struct GitRepositoryDetail: View {
         .sheet(item: $editor) { target in
             GitSettingsView(appModel: appModel, scope: scope, service: service, environmentID: environmentID,
                             repo: repo, source: target.source) { saved in
-                sources.removeAll { $0.id == saved.id }
-                sources.insert(saved, at: 0)
+                if let index = sources.firstIndex(where: { $0.id == saved.id }) {
+                    sources[index] = saved
+                } else {
+                    sources.insert(saved, at: 0)
+                }
                 appModel.requestDashboardRefresh()
                 Task { await store.load(appModel: appModel) }
             }
@@ -468,8 +477,8 @@ private struct GitSettingsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(saving || fetching || !settings.valid || !appModel.isCurrentScope(scope)
-                                  || name.wholeMatch(of: /[a-z0-9][a-z0-9_-]*/) == nil)
+                        .disabled(saving || fetching || !settings.valid(comparedTo: source) || !appModel.isCurrentScope(scope)
+                                  || (source == nil && name.wholeMatch(of: /[a-z0-9][a-z0-9_-]*/) == nil))
                 }
             }
             .onAppear {
@@ -483,6 +492,7 @@ private struct GitSettingsView: View {
     private func save() {
         guard !saving else { return }
         saving = true
+        message = nil
         Task {
             defer { saving = false }
             guard appModel.isCurrentScope(scope) else { return }

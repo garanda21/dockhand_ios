@@ -107,6 +107,7 @@ final class StacksStore {
         do {
             let service = appModel.service(baseURL: baseURL)
             let start: StackRedeployStartResult
+            guard expectedSource == nil || stack.isGitStack else { throw DockhandServiceError.invalidResponse }
             if stack.isGitStack {
                 let gitStack: GitStackDeployment
                 if let expectedSource {

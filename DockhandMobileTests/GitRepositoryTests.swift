@@ -25,21 +25,30 @@ final class GitRepositoryTests: XCTestCase {
         var settings = GitSourceSettings()
         settings.branch = "release"
         settings.envFilePath = "app/.env"
-        let create = try settings.body(name: "demo", repositoryID: 8, environmentID: 3, creating: true)
+        let create = try settings.body(name: "demo", repositoryID: 8, environmentID: 3, existing: nil)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: create) as? [String: Any])
         XCTAssertEqual(object["repositoryId"] as? Int, 8)
         XCTAssertEqual(object["environmentId"] as? Int, 3)
         XCTAssertEqual(object["deployNow"] as? Bool, false)
         XCTAssertEqual(object["envFilePath"] as? String, "app/.env")
         XCTAssertNil(object["takeOverExternalStack"])
-        let update = try GitSourceSettings().body(name: "demo", repositoryID: 8, environmentID: 3, creating: false)
+        let source = try JSONDecoder().decode(GitSource.self, from: Data(
+            #"{"id":5,"stackName":"demo","repositoryId":8,"environmentId":3,"branch":"release","envFilePath":"app/.env","composePath":"./compose.yaml"}"#.utf8))
+        var changes = GitSourceSettings(source)
+        changes.branch = ""
+        changes.envFilePath = ""
+        changes.repullImages = true
+        let update = try changes.body(name: "demo", repositoryID: 8, environmentID: 3, existing: source)
         let patch = try XCTUnwrap(JSONSerialization.jsonObject(with: update) as? [String: Any])
+        XCTAssertNil(patch["composePath"])
+        XCTAssertNil(patch["buildOnDeploy"])
+        XCTAssertEqual(patch["repullImages"] as? Bool, true)
         XCTAssertTrue(patch["branch"] is NSNull)
         XCTAssertTrue(patch["envFilePath"] is NSNull)
         for key in ["stackName", "environmentId", "repositoryId", "autoUpdate", "webhookSecret", "envVars"] {
             XCTAssertNil(patch[key])
         }
-        XCTAssertThrowsError(try settings.body(name: "../demo", repositoryID: 8, environmentID: 3, creating: true))
+        XCTAssertThrowsError(try settings.body(name: "../demo", repositoryID: 8, environmentID: 3, existing: nil))
     }
 
     @MainActor
@@ -80,6 +89,12 @@ final class GitRepositoryTests: XCTestCase {
                                     labels: [], connectionType: "socket", socketPath: "", createdAt: "now")]
         model.selectedEnvironmentID = 3
         let store = StacksStore()
+        let stale = try JSONDecoder().decode(GitSource.self, from: Data(
+            #"{"id":5,"stackName":"demo","repositoryId":8,"environmentId":3,"composePath":"old.yaml"}"#.utf8))
+        await store.redeploy(stack: .init(name: "demo", containers: [], containerDetails: [], status: "created", sourceType: "git"),
+                             appModel: model, options: .init(), expectedSource: stale)
+        XCTAssertEqual(store.redeployStatus, .failed)
+        XCTAssertTrue(store.redeployOutput.isEmpty)
         await store.redeploy(stack: .init(name: "demo", containers: [], containerDetails: [], status: "created", sourceType: "git"),
                              appModel: model, options: .init(), expectedSource: source)
         XCTAssertEqual(store.redeployStatus, .complete)
