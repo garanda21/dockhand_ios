@@ -838,6 +838,21 @@ private struct StackContainerCard: View {
     }
 }
 
+private struct StopMonitoringButton: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
+
+    var body: some View {
+        Button("Stop monitoring") { confirming = true }
+            .confirmationDialog("Stop monitoring?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Stop monitoring") { dismiss() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Closing this window does not stop the deployment on the server.")
+            }
+    }
+}
+
 private struct StackRedeploySheet: View {
     @Binding var options: StackDeployOptions
     let store: StacksStore
@@ -851,7 +866,7 @@ private struct StackRedeploySheet: View {
     @State private var selectedDetent: PresentationDetent = .height(380)
 
     private var showsProgress: Bool {
-        (isGitStack || options.pull) && store.redeployStatus != .idle
+        store.redeployStatus != .idle
     }
 
     var body: some View {
@@ -867,7 +882,9 @@ private struct StackRedeploySheet: View {
             .navigationTitle("Redeploy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if showsProgress && store.redeployStatus != .deploying {
+                if store.redeployStatus == .deploying {
+                    ToolbarItem(placement: .topBarTrailing) { StopMonitoringButton() }
+                } else if showsProgress {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(role: .close) { dismiss() }
                     }
@@ -951,58 +968,17 @@ private struct StackRedeploySheet: View {
                 Spacer()
             }
 
-            if store.redeployStatus == .deploying {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(store.redeploySteps.enumerated()), id: \.offset) { index, step in
-                    HStack(alignment: .top, spacing: 10) {
-                        if store.redeployStatus == .deploying && index == store.redeploySteps.indices.last {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                        }
-                        Text(step)
-                            .font(.subheadline)
-                    }
-                }
-            }
-
             if let error = store.redeployError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
 
-            if !store.redeployOutput.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Compose output (\(store.redeployOutput.count) lines)", systemImage: "terminal")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 5) {
-                            ForEach(Array(store.redeployOutput.enumerated()), id: \.offset) { _, line in
-                                Text(line)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-                    }
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.white.opacity(0.85))
-                    .padding(12)
-                    .background(.black, in: .rect(cornerRadius: 12))
-                }
-                .frame(maxHeight: 300)
+            if store.redeployStatus == .deploying || !store.redeployOutput.isEmpty {
+                ComposeConsole(lines: store.redeployOutput, deploying: store.redeployStatus == .deploying)
             }
 
-            Spacer(minLength: 0)
-
-            if store.redeployStatus == .failed || store.redeployStatus == .cancelled {
+            if store.redeployStatus == .failed {
                 Button(action: startDeploy) {
                     Label("Retry", systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity)
@@ -1024,7 +1000,7 @@ private struct StackRedeploySheet: View {
         case .failed:
             Image(systemName: "xmark.circle.fill")
                 .foregroundStyle(.red)
-        case .cancelled:
+        case .cancelled, .monitoringLost:
             Image(systemName: "pause.circle.fill")
                 .foregroundStyle(.orange)
         case .idle:
@@ -1035,21 +1011,96 @@ private struct StackRedeploySheet: View {
     private var redeployStatusTitle: String {
         switch store.redeployStatus {
         case .idle: return String(localized: "Redeploy")
-        case .deploying: return String(localized: "Pulling images and redeploying…")
+        case .deploying:
+            switch store.redeploySteps.last {
+            case nil, "Deploying stack...", "Deploying stack…": return String(localized: "Deploying stack…")
+            case let status?: return status
+            }
         case .complete: return String(localized: "Redeploy completed")
         case .failed: return String(localized: "Redeploy failed")
         case .cancelled: return String(localized: "Monitoring cancelled")
+        case .monitoringLost: return String(localized: "Monitoring interrupted")
         }
     }
 
     private func startDeploy() {
         guard canDeploy else { return }
-        if isGitStack || options.pull {
-            selectedDetent = .large
-            deployTask = Task { await onDeploy() }
-        } else {
-            dismiss()
-            Task { await onDeploy() }
+        selectedDetent = .large
+        deployTask = Task { await onDeploy() }
+    }
+}
+
+private struct DeploymentActivity: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var started = Date.now
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "circle.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(.green)
+                .symbolEffect(.pulse, options: .repeating, isActive: !reduceMotion)
+                .accessibilityHidden(true)
+            Text(timerInterval: started ... .distantFuture, countsDown: false, showsHours: false)
+                .monospacedDigit()
+                .fixedSize()
+        }
+    }
+}
+
+private struct ComposeConsole: View {
+    let lines: [String]
+    let deploying: Bool
+    @State private var following = true
+    @State private var position = ScrollPosition(edge: .bottom)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Compose output (\(lines.count) lines)", systemImage: "terminal")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if deploying {
+                    DeploymentActivity()
+                }
+                if !following {
+                    Button("Follow", systemImage: "arrow.down") {
+                        following = true
+                        position.scrollTo(edge: .bottom)
+                    }
+                }
+            }
+            .font(.caption)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 5) {
+                    ForEach(lines.indices, id: \.self) { index in
+                        Text(lines[index])
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if deploying && lines.isEmpty {
+                        Text("Deploying stack…")
+                            .foregroundStyle(.white.opacity(0.9))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .scrollPosition($position)
+            .onScrollPhaseChange { _, phase, context in
+                if phase == .interacting {
+                    following = false
+                } else if phase == .idle {
+                    let geometry = context.geometry
+                    following = geometry.visibleRect.maxY >= geometry.contentSize.height - 8
+                }
+            }
+            .onChange(of: lines.count, initial: true) {
+                if following { position.scrollTo(edge: .bottom) }
+            }
+            .font(.caption.monospaced())
+            .foregroundStyle(.white.opacity(0.9))
+            .padding(12)
+            .background(.black, in: .rect(cornerRadius: 12))
         }
     }
 }
@@ -1107,7 +1158,7 @@ private struct StackCreationView: View {
                         if let message {
                             statusCard(message, symbol: "exclamationmark.circle", color: .red)
                         }
-                        if isCreated && !isWorking {
+                        if isCreated && !isWorking && stacksStore.redeployStatus != .monitoringLost {
                             statusCard(String(localized: "The stack has been created. You can close this form or retry starting it."),
                                        symbol: "checkmark.circle", color: .green)
                         }
@@ -1131,9 +1182,12 @@ private struct StackCreationView: View {
             .navigationTitle("Create stack")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
-                if !isWorking { creationActions }
+                if !isWorking && !(isCreated && stacksStore.redeployStatus == .monitoringLost) { creationActions }
             }
             .toolbar {
+                if isCreated && isWorking && stacksStore.redeployStatus == .deploying {
+                    ToolbarItem(placement: .topBarTrailing) { StopMonitoringButton() }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(isCreated ? String(localized: "Done") : String(localized: "Cancel")) { dismiss() }
                         .disabled(isWorking)

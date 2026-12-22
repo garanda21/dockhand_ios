@@ -514,6 +514,7 @@ struct StackDeployOptions: Sendable, Hashable {
 }
 
 struct StackRedeployProgressEvent: Decodable, Sendable, Hashable {
+    let error: String?
     let status: String?
     let line: String?
 }
@@ -1519,32 +1520,6 @@ struct DockhandService {
         throw DockhandServiceError.invalidResponse
     }
 
-    func redeployStack(
-        stackName: String,
-        environmentID: Int,
-        options: StackDeployOptions
-    ) async throws {
-        let encodedName = stackName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? stackName
-        let response = try await performJSONRequest(
-            path: "/api/stacks/\(encodedName)/deploy",
-            method: "POST",
-            environmentID: environmentID,
-            body: [
-                "pull": options.pull,
-                "build": options.build,
-                "forceRecreate": options.forceRecreate
-            ]
-        )
-
-        if response["success"] as? Bool == true || response["status"] as? String == "complete" {
-            return
-        }
-        if let error = response["error"] as? String, !error.isEmpty {
-            throw DockhandServiceError.message(error)
-        }
-        throw DockhandServiceError.invalidResponse
-    }
-
     func startStackRedeploy(
         stackName: String,
         environmentID: Int,
@@ -1577,17 +1552,7 @@ struct DockhandService {
         let (data, response) = try await send(request)
         try Self.validateResponse(response, data: data)
 
-        if let payload = try? JSONDecoder().decode(ImagePullJobStartPayload.self, from: data),
-           let jobID = payload.jobId,
-           !jobID.isEmpty {
-            return .job(jobID)
-        }
-
-        let result = try JSONDecoder().decode(StackRedeployResult.self, from: data)
-        if result.success == false || result.error != nil {
-            throw DockhandServiceError.message(result.error ?? "Stack redeploy failed")
-        }
-        return .completed(result)
+        return try Self.decodeStackDeployResponse(data)
     }
 
     func makeGitStackListRequest(environmentID: Int) throws -> URLRequest {
@@ -1626,17 +1591,18 @@ struct DockhandService {
     func startGitStackRedeploy(stack: GitStackDeployment, environmentID: Int) async throws -> StackRedeployStartResult {
         let (data, response) = try await send(makeGitStackDeployRequest(stack: stack, environmentID: environmentID))
         try Self.validateResponse(response, data: data)
-        return try Self.decodeGitStackDeployResponse(data)
+        return try Self.decodeStackDeployResponse(data)
     }
 
-    static func decodeGitStackDeployResponse(_ data: Data) throws -> StackRedeployStartResult {
+    static func decodeStackDeployResponse(_ data: Data) throws -> StackRedeployStartResult {
         if let payload = try? JSONDecoder().decode(ImagePullJobStartPayload.self, from: data),
            let jobID = payload.jobId, !jobID.isEmpty {
             return .job(jobID)
         }
         let result = try JSONDecoder().decode(StackRedeployResult.self, from: data)
-        guard result.success == true, result.error == nil else {
-            throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
+        // Preserve failure output for the store before it reports the error.
+        guard result.success != nil || result.error != nil || result.status == "complete" else {
+            throw DockhandServiceError.invalidResponse
         }
         return .completed(result)
     }
@@ -1649,6 +1615,10 @@ struct DockhandService {
         authorize(&request)
 
         let (data, response) = try await send(request)
+        // Keep the HTTP status even when a temporary outage includes a JSON error.
+        if let http = response as? HTTPURLResponse, (500...599).contains(http.statusCode) {
+            throw DockhandServiceError.unexpectedStatus(http.statusCode)
+        }
         try Self.validateResponse(response, data: data)
         return try JSONDecoder().decode(StackRedeployJobSnapshot.self, from: data)
     }

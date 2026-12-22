@@ -8,6 +8,13 @@ enum StackRedeployStatus: Equatable {
     case complete
     case failed
     case cancelled
+    case monitoringLost
+}
+
+private struct DeploymentMonitoringLost: LocalizedError {
+    var errorDescription: String? {
+        String(localized: "Progress unavailable. The deployment may still be running. Check the stack before deploying again.")
+    }
 }
 
 @MainActor
@@ -82,54 +89,32 @@ final class StacksStore {
               let environmentID = appModel.selectedEnvironment?.id,
               !hasPendingAction else { return }
         let scope = appModel.connectionScope
-        let tracksProgress = stack.isGitStack || options.pull
 
         activeStackActionID = stackActionID(for: .redeploy, stackName: stack.name)
         error = nil
         resetRedeployProgress()
-        if tracksProgress {
-            redeployStatus = .deploying
-            redeploySteps.append(String(localized: "Starting redeploy…"))
-        }
+        redeployStatus = .deploying
+        redeploySteps.append(String(localized: "Starting redeploy…"))
         defer { activeStackActionID = nil }
 
         do {
             let service = appModel.service(baseURL: baseURL)
-            if tracksProgress {
-                let result: StackRedeployResult
-                let start: StackRedeployStartResult
-                if stack.isGitStack {
-                    let gitStack = try await service.resolveGitStack(name: stack.name, environmentID: environmentID)
-                    try Task.checkCancellation()
-                    // A server/environment switch during resolution must never deploy another stack.
-                    guard appModel.isCurrentScope(scope) else { throw CancellationError() }
-                    start = try await service.startGitStackRedeploy(stack: gitStack, environmentID: environmentID)
-                } else {
-                    start = try await service.startStackRedeploy(
-                        stackName: stack.name,
-                        environmentID: environmentID,
-                        options: options
-                    )
-                }
-                switch start {
-                case .completed(let completed):
-                    result = completed
-                case .job(let jobID):
-                    result = try await watchStackRedeployJob(jobID, service: service, appModel: appModel, scope: scope)
-                }
+            let start: StackRedeployStartResult
+            if stack.isGitStack {
+                let gitStack = try await service.resolveGitStack(name: stack.name, environmentID: environmentID)
                 try Task.checkCancellation()
-                applyRedeployResult(result)
-                redeployStatus = .complete
-                redeploySteps.append(String(localized: "Redeploy completed"))
+                // A server/environment switch during resolution must never deploy another stack.
+                guard appModel.isCurrentScope(scope) else { throw CancellationError() }
+                start = try await service.startGitStackRedeploy(stack: gitStack, environmentID: environmentID)
             } else {
-                try await service.redeployStack(
+                start = try await service.startStackRedeploy(
                     stackName: stack.name,
                     environmentID: environmentID,
                     options: options
                 )
             }
-            try Task.checkCancellation()
-            guard appModel.isCurrentScope(scope) else { throw CancellationError() }
+            try await finishDeployment(start, service: service, appModel: appModel, scope: scope)
+            redeploySteps.append(String(localized: "Redeploy completed"))
             actionMessage = String(
                 format: String(localized: "%@ redeployed"),
                 locale: Locale.current,
@@ -148,16 +133,12 @@ final class StacksStore {
             await load(appModel: appModel)
         } catch {
             if error.isDockhandCancellation || !appModel.isCurrentScope(scope) {
-                if tracksProgress {
-                    redeployStatus = .cancelled
-                    redeploySteps.append(String(localized: "Progress monitoring cancelled"))
-                }
+                redeployStatus = .cancelled
+                redeploySteps.append(String(localized: "Progress monitoring cancelled"))
                 return
             }
-            if tracksProgress {
-                redeployStatus = .failed
-                redeployError = error.dockhandUserFacingMessage
-            }
+            redeployStatus = error is DeploymentMonitoringLost ? .monitoringLost : .failed
+            redeployError = error.dockhandUserFacingMessage
             self.error = error.dockhandUserFacingMessage
         }
     }
@@ -173,20 +154,13 @@ final class StacksStore {
         defer { activeStackActionID = nil }
         do {
             let start = try await service.startStackRedeploy(stackName: name, environmentID: environmentID, options: options)
-            let result: StackRedeployResult
-            switch start {
-            case .completed(let completed): result = completed
-            case .job(let id): result = try await watchStackRedeployJob(id, service: service, appModel: appModel, scope: scope)
-            }
-            try Task.checkCancellation()
-            guard appModel.isCurrentScope(scope) else { throw CancellationError() }
-            guard result.success == true, result.error == nil else {
-                throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
-            }
-            applyRedeployResult(result)
-            redeployStatus = .complete
+            try await finishDeployment(start, service: service, appModel: appModel, scope: scope)
         } catch {
-            redeployStatus = error.isDockhandCancellation ? .cancelled : .failed
+            if error.isDockhandCancellation || !appModel.isCurrentScope(scope) {
+                redeployStatus = .cancelled
+                throw CancellationError()
+            }
+            redeployStatus = error is DeploymentMonitoringLost ? .monitoringLost : .failed
             redeployError = error.dockhandUserFacingMessage
             throw error
         }
@@ -199,6 +173,24 @@ final class StacksStore {
         redeployError = nil
     }
 
+    private func finishDeployment(_ start: StackRedeployStartResult, service: DockhandService,
+                                  appModel: AppModel, scope: DockhandConnectionScope) async throws {
+        let result: StackRedeployResult
+        switch start {
+        case .completed(let completed): result = completed
+        case .job(let id):
+            result = try await watchStackRedeployJob(id, service: service, appModel: appModel, scope: scope)
+        }
+        try Task.checkCancellation()
+        guard appModel.isCurrentScope(scope) else { throw CancellationError() }
+        applyRedeployResult(result)
+        guard result.success == true || (result.success == nil && result.status == "complete"),
+              result.error == nil else {
+            throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
+        }
+        redeployStatus = .complete
+    }
+
     private func watchStackRedeployJob(
         _ jobID: String,
         service: DockhandService,
@@ -206,11 +198,24 @@ final class StacksStore {
         scope: DockhandConnectionScope
     ) async throws -> StackRedeployResult {
         var cursor = 0
+        var retries = 0
 
         while true {
             try Task.checkCancellation()
             guard appModel.isCurrentScope(scope) else { throw CancellationError() }
-            let snapshot = try await service.fetchStackRedeployJob(id: jobID)
+            let snapshot: StackRedeployJobSnapshot
+            do {
+                snapshot = try await service.fetchStackRedeployJob(id: jobID)
+                retries = 0
+            } catch {
+                try Task.checkCancellation()
+                guard appModel.isCurrentScope(scope), !error.isDockhandCancellation else { throw CancellationError() }
+                guard retries < 3, isTransientPollError(error) else { throw DeploymentMonitoringLost() }
+                // Retry only the existing job's GET, never the deployment POST.
+                try await Task.sleep(for: .milliseconds(500 << retries))
+                retries += 1
+                continue
+            }
             try Task.checkCancellation()
             guard appModel.isCurrentScope(scope) else { throw CancellationError() }
 
@@ -228,12 +233,20 @@ final class StacksStore {
             }
 
             if snapshot.status != "running" {
-                guard let result = snapshot.result else {
-                    throw DockhandServiceError.invalidResponse
+                if snapshot.status == "error" {
+                    if let result = snapshot.result { applyRedeployResult(result) }
+                    let detail = snapshot.lines.reversed().lazy.compactMap { entry in
+                        [entry.data.error, entry.data.line, entry.data.status]
+                            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                            .first { !$0.isEmpty }
+                    }.first
+                    let message = snapshot.result?.error?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    throw DockhandServiceError.message(
+                        [message, detail, redeployOutput.last].compactMap { $0 }.first { !$0.isEmpty }
+                            ?? String(localized: "Stack redeploy failed")
+                    )
                 }
-                if snapshot.status == "error" || result.success != true || result.error != nil {
-                    throw DockhandServiceError.message(result.error ?? String(localized: "Stack redeploy failed"))
-                }
+                guard let result = snapshot.result else { throw DeploymentMonitoringLost() }
                 return result
             }
 
@@ -241,16 +254,47 @@ final class StacksStore {
         }
     }
 
+    private func isTransientPollError(_ error: Error) -> Bool {
+        if let urlError = error as? URLError {
+            return [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost,
+                    .cannotFindHost, .dnsLookupFailed].contains(urlError.code)
+        }
+        if case DockhandServiceError.unexpectedStatus(let code) = error {
+            return (500...599).contains(code)
+        }
+        return false
+    }
+
     private func applyRedeployResult(_ result: StackRedeployResult) {
-        guard let output = result.output, !output.isEmpty else { return }
-        redeployOutput = cleanRedeployOutput(output)
+        guard let output = result.output else { return }
+        let final = cleanRedeployOutput(output)
+        guard !final.isEmpty, final != redeployOutput else { return }
+        // Anchor live-only lines to the next matching occurrence in the final transcript.
+        // Consume each index once, including repeated Compose messages.
+        var positions: [String: [Int]] = [:]
+        for index in final.indices.reversed() {
+            positions[final[index], default: []].append(index)
+        }
+        var merged: [String] = []
+        var cursor = 0
+        for line in redeployOutput {
+            guard let index = positions[line]?.popLast() else {
+                merged.append(line)
+                continue
+            }
+            guard index >= cursor else { continue }
+            merged.append(contentsOf: final[cursor...index])
+            cursor = index + 1
+        }
+        merged.append(contentsOf: final[cursor...])
+        redeployOutput = merged
     }
 
     private func cleanRedeployOutput(_ output: String) -> [String] {
-        let ansiPattern = "\u{001B}\\[[0-?]*[ -/]*[@-~]"
+        let cleanupPattern = "\u{001B}\\[[0-?]*[ -/]*[@-~]|[ \t]+$"
         return output
             .components(separatedBy: .newlines)
-            .map { $0.replacingOccurrences(of: ansiPattern, with: "", options: .regularExpression) }
+            .map { $0.replacingOccurrences(of: cleanupPattern, with: "", options: .regularExpression) }
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 

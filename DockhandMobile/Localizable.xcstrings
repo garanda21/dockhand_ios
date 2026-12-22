@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Progress unavailable. The deployment may still be running. Check the stack before deploying again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha perdido el seguimiento. El despliegue podría seguir en curso. Comprueba el estado del stack antes de volver a desplegarlo."
+          }
+        }
+      }
+    },
+    "Monitoring interrupted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimiento interrumpido"
+          }
+        }
+      }
+    },
+    "Closing this window does not stop the deployment on the server." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar esta ventana no detiene el despliegue en el servidor."
+          }
+        }
+      }
+    },
+    "Stop monitoring?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dejar de seguir el despliegue?"
+          }
+        }
+      }
+    },
+    "Stop monitoring" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de seguir"
+          }
+        }
+      }
+    },
     "Loading environments…": {
       "localizations": {
         "es": {
@@ -1524,7 +1574,26 @@
       }
     },
     "Compose output (%lld lines)" : {
-
+      "localizations" : {
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Salida de Compose (%lld línea)"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Salida de Compose (%lld líneas)"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "Compose saved" : {
       "localizations" : {
@@ -2347,7 +2416,14 @@
       }
     },
     "Monitoring cancelled" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimiento cancelado"
+          }
+        }
+      }
     },
     "Name" : {
       "localizations" : {
@@ -2965,10 +3041,24 @@
       }
     },
     "Redeploy completed" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redespliegue completado"
+          }
+        }
+      }
     },
     "Redeploy failed" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error al redesplegar"
+          }
+        }
+      }
     },
     "Redeploy stack" : {
       "localizations" : {
@@ -3400,7 +3490,14 @@
       }
     },
     "Stack redeploy failed" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error al redesplegar el stack"
+          }
+        }
+      }
     },
     "Stacks" : {
       "localizations" : {
@@ -3439,7 +3536,14 @@
 
     },
     "Starting redeploy…" : {
-
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciando redespliegue…"
+          }
+        }
+      }
     },
     "State" : {
       "localizations" : {
