@@ -24,6 +24,7 @@
 		A8F9039D7C41A72D87FFE6C8 /* SwiftTermContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0434B449F5D96778B679B176 /* SwiftTermContainerView.swift */; };
 		AB608708755DE5D3031BCBCE /* PreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A1F5D851E40D36A5154376B /* PreferencesStore.swift */; };
 		B388C775A10358DC31C430CD /* StacksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5FC6A2CB1B06506690B8E1E /* StacksView.swift */; };
+		A0DD698B5E51228137184DA6 /* GitRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFED1E3380B4258002422712 /* GitRepositories.swift */; };
 		2324EF016FADFF829B1423E7 /* StackTags.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3007BD28EE76D2B1F0054F9 /* StackTags.swift */; };
 		B6C034E5D85C2DDB6C9100CC /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E28C30131DD132BCF62665 /* SettingsView.swift */; };
 		C0A1B2C3D4E5F60718293A4B /* CustomHeadersEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1B2C3D4E5F60718293A4C /* CustomHeadersEditor.swift */; };
@@ -31,6 +32,7 @@
 		CD1A5221D5DBD371587F7027 /* DockhandAPI in Frameworks */ = {isa = PBXBuildFile; productRef = 51B7CD00CA402C86142567D7 /* DockhandAPI */; };
 		D259E02834327E2FBF25E5D2 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E6CB656D0F64ACB6AFBAC0 /* KeychainStore.swift */; };
 		D26BD96049C112E25D7504BE /* DockhandMobileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BB5A8BFE20E01C33FD647EF /* DockhandMobileTests.swift */; };
+		03542AE2731D1D4E72F48681 /* GitRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA0A3BB45C8BC1EACD386316 /* GitRepositoryTests.swift */; };
 		22766B7121FF7E60F23422AD /* StackTagTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88365218D8D8BD6E0D510C86 /* StackTagTests.swift */; };
 		C0A1B2C3D4E5F60718293A4D /* CustomHeadersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1B2C3D4E5F60718293A4E /* CustomHeadersTests.swift */; };
 		D701C4AC0D3E16F8C32BFEC4 /* ContainerShellStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE66F21FC999D77378C2C04 /* ContainerShellStore.swift */; };
@@ -71,6 +73,7 @@
 		36F846090140816C679D138A /* StackEditorSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackEditorSupport.swift; sourceTree = "<group>"; };
 		3A1F5D851E40D36A5154376B /* PreferencesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesStore.swift; sourceTree = "<group>"; };
 		3BB5A8BFE20E01C33FD647EF /* DockhandMobileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockhandMobileTests.swift; sourceTree = "<group>"; };
+		CA0A3BB45C8BC1EACD386316 /* GitRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitRepositoryTests.swift; sourceTree = "<group>"; };
 		88365218D8D8BD6E0D510C86 /* StackTagTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackTagTests.swift; sourceTree = "<group>"; };
 		C0A1B2C3D4E5F60718293A4E /* CustomHeadersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomHeadersTests.swift; sourceTree = "<group>"; };
 		498DB08A39D3F486DE12FAF5 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -86,6 +89,7 @@
 		A429AD5D837F77D7096E4664 /* DashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardView.swift; sourceTree = "<group>"; };
 		B95649492DE23AD9F6E55DBA /* dockhand_glass.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = dockhand_glass.icon; sourceTree = "<group>"; };
 		C5FC6A2CB1B06506690B8E1E /* StacksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StacksView.swift; sourceTree = "<group>"; };
+		EFED1E3380B4258002422712 /* GitRepositories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitRepositories.swift; sourceTree = "<group>"; };
 		D3007BD28EE76D2B1F0054F9 /* StackTags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackTags.swift; sourceTree = "<group>"; };
 		B4B940973D69401B11D72205 /* BackupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupsView.swift; sourceTree = "<group>"; };
 		C6E2BA2D001FAAFD17F7BA6D /* ImagesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagesStore.swift; sourceTree = "<group>"; };
@@ -168,6 +172,7 @@
 			children = (
 				C0A1B2C3D4E5F60718293A4E /* CustomHeadersTests.swift */,
 				3BB5A8BFE20E01C33FD647EF /* DockhandMobileTests.swift */,
+				CA0A3BB45C8BC1EACD386316 /* GitRepositoryTests.swift */,
 				88365218D8D8BD6E0D510C86 /* StackTagTests.swift */,
 			);
 			path = DockhandMobileTests;
@@ -271,6 +276,7 @@
 				36F846090140816C679D138A /* StackEditorSupport.swift */,
 				6ED8574F1769840BE2533DA4 /* StacksStore.swift */,
 				C5FC6A2CB1B06506690B8E1E /* StacksView.swift */,
+				EFED1E3380B4258002422712 /* GitRepositories.swift */,
 				D3007BD28EE76D2B1F0054F9 /* StackTags.swift */,
 			);
 			path = Stacks;
@@ -410,6 +416,7 @@
 				64F5B574C1B073E59E9DC83D /* StackEditorSupport.swift in Sources */,
 				17795D5F56F0735052BAF912 /* StacksStore.swift in Sources */,
 				B388C775A10358DC31C430CD /* StacksView.swift in Sources */,
+				A0DD698B5E51228137184DA6 /* GitRepositories.swift in Sources */,
 				2324EF016FADFF829B1423E7 /* StackTags.swift in Sources */,
 				A8F9039D7C41A72D87FFE6C8 /* SwiftTermContainerView.swift in Sources */,
 				5A61D922AE56DD3A6F893216 /* UserFacingError.swift in Sources */,
@@ -422,6 +429,7 @@
 			files = (
 				C0A1B2C3D4E5F60718293A4D /* CustomHeadersTests.swift in Sources */,
 				D26BD96049C112E25D7504BE /* DockhandMobileTests.swift in Sources */,
+				03542AE2731D1D4E72F48681 /* GitRepositoryTests.swift in Sources */,
 				22766B7121FF7E60F23422AD /* StackTagTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
