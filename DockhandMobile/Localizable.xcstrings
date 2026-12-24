@@ -72,7 +72,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beim Sichern werden die Git-Einstellungen geändert. Wähle anschließend „Bereitstellen“, um den Stack zu starten."
+            "value": "Beim Speichern werden die Git-Einstellungen geändert. Wähle anschließend „Bereitstellen“, um den Stack zu starten."
           }
         },
         "es": {
@@ -1030,7 +1030,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Téléchargement de l’image…"
+            "value": "Pull de l’image…"
           }
         }
       }
@@ -1206,7 +1206,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Téléchargement des images et recréation des conteneurs…"
+            "value": "Pull des images et recréation des conteneurs…"
           }
         }
       }
@@ -1326,7 +1326,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stack-Dateien gesichert"
+            "value": "Stack-Dateien gespeichert"
           }
         },
         "es": {
@@ -1844,7 +1844,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Téléchargez une image depuis son registre dans l’environnement sélectionné."
+            "value" : "Effectuez le pull d’une image depuis son registre vers l’environnement sélectionné."
           }
         }
       }
@@ -2360,7 +2360,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : ".env gesichert"
+            "value" : ".env gespeichert"
           }
         },
         "es" : {
@@ -2438,7 +2438,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ heruntergefahren"
+            "value" : "%@ gestoppt und entfernt"
           }
         },
         "es" : {
@@ -2450,7 +2450,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : mise hors service effectuée"
+            "value" : "%@ : arrêt et suppression effectués"
           }
         }
       }
@@ -2495,7 +2495,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : téléchargement terminé"
+            "value" : "%@ : pull terminé"
           }
         }
       }
@@ -2677,7 +2677,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$d récents · %2$d au total"
+            "value" : "Récents : %1$d · Total : %2$d"
           }
         }
       }
@@ -2699,7 +2699,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$d en cours · %2$d arrêtés"
+            "value" : "En cours : %1$d · Arrêtés : %2$d"
           }
         }
       }
@@ -3425,7 +3425,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hace alrededor de un minuto"
+            "value" : "alrededor de un minuto"
           }
         },
         "fr" : {
@@ -3447,7 +3447,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hace alrededor de una hora"
+            "value" : "alrededor de una hora"
           }
         },
         "fr" : {
@@ -3903,7 +3903,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stack herunterfahren (down)"
+            "value" : "Stack stoppen und entfernen (down)"
           }
         },
         "es" : {
@@ -3915,7 +3915,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettre le stack hors service (down)"
+            "value" : "Arrêter et supprimer le stack (down)"
           }
         }
       }
@@ -4291,7 +4291,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compose gesichert"
+            "value" : "Compose gespeichert"
           }
         },
         "es" : {
@@ -5073,7 +5073,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dockhand téléchargera les dernières images et recréera les conteneurs sélectionnés en conservant leur configuration."
+            "value" : "Dockhand effectuera le pull des dernières images et recréera les conteneurs sélectionnés en conservant leur configuration."
           }
         }
       }
@@ -5171,7 +5171,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stack herunterfahren (down)"
+            "value" : "Stack stoppen und entfernen (down)"
           }
         },
         "es" : {
@@ -5183,7 +5183,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettre le stack hors service (down)"
+            "value" : "Arrêter et supprimer le stack (down)"
           }
         }
       }
@@ -5463,7 +5463,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folgen"
+            "value" : "Live folgen"
           }
         },
         "es" : {
@@ -5695,7 +5695,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec du téléchargement de l’image"
+            "value" : "Échec du pull de l’image"
           }
         }
       }
@@ -6025,7 +6025,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hace menos de un minuto"
+            "value" : "menos de un minuto"
           }
         },
         "fr" : {
@@ -6047,7 +6047,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hace menos de un segundo"
+            "value" : "menos de un segundo"
           }
         },
         "fr" : {
@@ -7499,7 +7499,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prune"
+            "value" : "Limpiar"
           }
         },
         "fr" : {
@@ -7521,7 +7521,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prune dangling images"
+            "value" : "Limpiar imágenes colgantes"
           }
         },
         "fr" : {
@@ -7543,7 +7543,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prune no usadas"
+            "value" : "Limpiar no usadas"
           }
         },
         "fr" : {
@@ -7565,7 +7565,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar imágenes no usadas"
+            "value" : "Limpiar imágenes no usadas"
           }
         },
         "fr" : {
@@ -7615,7 +7615,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Téléchargement terminé"
+            "value" : "Pull terminé"
           }
         }
       }
@@ -7637,7 +7637,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec du téléchargement"
+            "value" : "Échec du pull"
           }
         }
       }
@@ -7659,7 +7659,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Télécharger une image"
+            "value" : "Pull d’une image"
           }
         }
       }
@@ -7681,7 +7681,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Télécharger les images"
+            "value" : "Pull des images"
           }
         }
       }
@@ -7703,7 +7703,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Téléchargement des images et redéploiement…"
+            "value" : "Pull des images et redéploiement…"
           }
         }
       }
@@ -7725,7 +7725,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Téléchargement des couches…"
+            "value" : "Pull des couches…"
           }
         }
       }
@@ -8197,7 +8197,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sichern"
+            "value" : "Speichern"
           }
         },
         "es" : {
@@ -8335,7 +8335,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detalles del entorno"
+            "value" : "Detalles del servidor"
           }
         },
         "fr" : {
@@ -8483,7 +8483,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Server oder Umgebung wurde geändert. Geh zurück und öffne diesen Stack erneut, bevor du sicherst oder Aktionen ausführst."
+            "value" : "Server oder Umgebung wurde geändert. Geh zurück und öffne diesen Stack erneut, bevor du speicherst oder Aktionen ausführst."
           }
         },
         "es" : {
@@ -8505,7 +8505,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Server gesichert"
+            "value" : "Server gespeichert"
           }
         },
         "es" : {
@@ -8979,7 +8979,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancement du téléchargement de %@"
+            "value" : "Lancement du pull de %@"
           }
         }
       }
@@ -9253,7 +9253,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeilen"
+            "value" : "Letzte Zeilen"
           }
         },
         "es" : {
@@ -9265,7 +9265,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lignes"
+            "value" : "Dernières lignes"
           }
         }
       }
@@ -10309,7 +10309,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Werden mit jeder Anfrage an diesen Server gesendet, auch für Logs und Shell. Verwende sie, um dich bei einem Reverse Proxy zu authentifizieren. Die Werte bleiben im Schlüsselbund dieses Geräts und werden nach dem Sichern ausgeblendet."
+            "value" : "Werden mit jeder Anfrage an diesen Server gesendet, auch für Logs und Shell. Verwende sie, um dich bei einem Reverse Proxy zu authentifizieren. Die Werte bleiben im Schlüsselbund dieses Geräts und werden nach dem Speichern ausgeblendet."
           }
         },
         "es" : {
@@ -10485,7 +10485,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wert im Schlüsselbund gesichert"
+            "value" : "Wert im Schlüsselbund gespeichert"
           }
         },
         "es" : {
@@ -10629,7 +10629,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dockhand télécharge l’image plus récente et recrée le conteneur avec ses réglages actuels."
+            "value" : "Dockhand effectue le pull de l’image plus récente et recrée le conteneur avec ses réglages actuels."
           }
         }
       }
@@ -12081,7 +12081,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d derniers"
+            "value" : "Derniers : %d"
           }
         }
       }
@@ -12103,7 +12103,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d horaires"
+            "value" : "Horaires : %d"
           }
         }
       }
@@ -12125,7 +12125,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d quotidiens"
+            "value" : "Quotidiens : %d"
           }
         }
       }
@@ -12147,7 +12147,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d hebdomadaires"
+            "value" : "Hebdomadaires : %d"
           }
         }
       }
@@ -12169,7 +12169,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d mensuels"
+            "value" : "Mensuels : %d"
           }
         }
       }
@@ -12191,7 +12191,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d annuels"
+            "value" : "Annuels : %d"
           }
         }
       }
@@ -12279,7 +12279,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%d inaccessibles"
+            "value" : "Inaccessibles : %d"
           }
         }
       }
@@ -12531,7 +12531,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud-Speicherlimit erreicht. Deine Server bleiben lokal gesichert."
+            "value" : "iCloud-Speicherlimit erreicht. Deine Server bleiben lokal gespeichert."
           }
         },
         "es": {
@@ -12553,7 +12553,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zugangsdaten konnten nicht synchronisiert werden. Deine Änderungen bleiben lokal gesichert."
+            "value" : "Zugangsdaten konnten nicht synchronisiert werden. Deine Änderungen bleiben lokal gespeichert."
           }
         },
         "es": {
@@ -12597,7 +12597,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zugangsdaten konnten nicht gesichert werden. Entsperre dein Gerät und versuche es erneut."
+            "value" : "Zugangsdaten konnten nicht gespeichert werden. Entsperre dein Gerät und versuche es erneut."
           }
         },
         "es": {
@@ -13301,7 +13301,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zugangsdaten haben sich geändert. Öffne diesen Server erneut, bevor du sicherst."
+            "value" : "Die Zugangsdaten haben sich geändert. Öffne diesen Server erneut, bevor du speicherst."
           }
         },
         "es" : {
@@ -13345,7 +13345,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zugangsdaten beim Sichern ersetzen"
+            "value" : "Zugangsdaten beim Speichern ersetzen"
           }
         },
         "es" : {
@@ -13389,7 +13389,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beim Sichern leerer Felder werden das Token und die eigenen Header entfernt."
+            "value" : "Beim Speichern leerer Felder werden das Token und die eigenen Header entfernt."
           }
         },
         "es" : {
