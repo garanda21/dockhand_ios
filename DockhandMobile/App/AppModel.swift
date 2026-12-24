@@ -92,7 +92,7 @@ final class AppModel {
     }
 
     var selectedProfileName: String {
-        selectedProfile?.name ?? "No server"
+        selectedProfile?.name ?? String(localized: "No server")
     }
 
     var baseURLText: String {
@@ -117,7 +117,7 @@ final class AppModel {
     }
 
     var selectedEnvironmentName: String {
-        selectedEnvironment?.name ?? "No environment"
+        selectedEnvironment?.name ?? String(localized: "No environment")
     }
 
     var connectionScopeID: String {
