@@ -76,11 +76,12 @@ final class CustomHeadersTests: XCTestCase {
             underlying: DockhandProxyChallengeError.redirect(statusCode: 302, host: "team.cloudflareaccess.com")
         )
         let redirectMessage = redirect.dockhandUserFacingMessage
-        XCTAssertTrue(redirectMessage.contains("team.cloudflareaccess.com"))
-        XCTAssertTrue(redirectMessage.localizedCaseInsensitiveContains("headers"))
+        let host = "team.cloudflareaccess.com"
+        XCTAssertTrue(redirectMessage.contains(host))
+        XCTAssertTrue(redirectMessage.contains(String(localized: "A reverse proxy in front of Dockhand tried to redirect to a sign-in page (\(host)). Check this server's custom headers in Settings.")))
 
         let webPage = DockhandProxyChallengeError.webPage(statusCode: 200).dockhandUserFacingMessage
-        XCTAssertTrue(webPage.localizedCaseInsensitiveContains("headers"))
+        XCTAssertEqual(webPage, String(localized: "The server returned a web page instead of the Dockhand API. A reverse proxy may be asking you to sign in, or the address may be wrong. Check the address and custom headers in Settings."))
         XCTAssertNotEqual(webPage, DockhandServiceError.unexpectedStatus(403).dockhandUserFacingMessage)
     }
 

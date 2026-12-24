@@ -100,6 +100,15 @@ extension String {
             )
         }
 
+        if let match = self.wholeMatch(of: /Restarting \((-?\d+)\) (.+) ago/) {
+            return String(
+                format: String(localized: "Restarting, exited with code %1$@ %2$@ ago"),
+                locale: Locale.current,
+                String(match.1),
+                String(match.2).localizingDockerDurations
+            )
+        }
+
         var text = self
 
         let replacements = [
@@ -112,6 +121,7 @@ extension String {
             ("Removal In Progress", String(localized: "Removal In Progress")),
             (" (healthy)", String(localized: " (healthy)")),
             (" (unhealthy)", String(localized: " (unhealthy)")),
+            (" (health: starting)", String(localized: " (health: starting)")),
             ("About an hour", String(localized: "About an hour")),
             ("About a minute", String(localized: "About a minute")),
             ("Less than a second", String(localized: "Less than a second")),
