@@ -45,26 +45,14 @@ enum DockhandUserFacingErrorFormatter {
             let detail = message(for: connectionError.underlying)
             switch connectionError.stage {
             case .health:
-                return localized(
-                    "Could not validate Dockhand at this address. \(detail)",
-                    spanish: "No se pudo validar Dockhand en esta dirección. \(detail)"
-                )
+                return String(localized: "Could not validate Dockhand at this address. \(detail)")
             case .environments:
-                return localized(
-                    "Dockhand is online, but its environments could not be loaded. \(detail)",
-                    spanish: "Dockhand está en línea, pero no se pudieron cargar sus entornos. \(detail)"
-                )
+                return String(localized: "Dockhand is online, but its environments could not be loaded. \(detail)")
             case .selectedEnvironment:
                 if isTransportFailure(connectionError.underlying) {
-                    return localized(
-                        "Dockhand is online, but the selected Docker environment could not be reached. Check the environment or Hawser connection.",
-                        spanish: "Dockhand está en línea, pero no se pudo acceder al entorno Docker seleccionado. Revisa la conexión del entorno o de Hawser."
-                    )
+                    return String(localized: "Dockhand is online, but the selected Docker environment could not be reached. Check the environment or Hawser connection.")
                 }
-                return localized(
-                    "Dockhand is online, but data could not be loaded from the selected environment. \(detail)",
-                    spanish: "Dockhand está en línea, pero no se pudieron cargar los datos del entorno seleccionado. \(detail)"
-                )
+                return String(localized: "Dockhand is online, but data could not be loaded from the selected environment. \(detail)")
             }
         }
 
@@ -78,17 +66,11 @@ enum DockhandUserFacingErrorFormatter {
 
         let rawMessage = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         if rawMessage.isEmpty {
-            return localized(
-                "Something went wrong. Try again in a moment.",
-                spanish: "Algo salió mal. Inténtalo de nuevo en un momento."
-            )
+            return String(localized: "Something went wrong. Try again in a moment.")
         }
 
         if looksLikeTechnicalTransportError(rawMessage) {
-            return localized(
-                "Could not connect to Dockhand. Check that the server is online and that your network or VPN is connected.",
-                spanish: "No se pudo conectar con Dockhand. Comprueba que el servidor esté encendido y que estés en la red o VPN correcta."
-            )
+            return String(localized: "Could not connect to Dockhand. Check that the server is online and that your network or VPN is connected.")
         }
 
         return rawMessage
@@ -104,81 +86,42 @@ enum DockhandUserFacingErrorFormatter {
     private static func message(for challenge: DockhandProxyChallengeError) -> String {
         switch challenge {
         case .redirect(_, let host?):
-            return localized(
-                "A reverse proxy in front of Dockhand tried to redirect to a sign-in page (\(host)). Check this server's custom headers in Settings.",
-                spanish: "Un proxy inverso delante de Dockhand intentó redirigir a una página de inicio de sesión (\(host)). Revisa los headers personalizados de este servidor en Ajustes."
-            )
+            return String(localized: "A reverse proxy in front of Dockhand tried to redirect to a sign-in page (\(host)). Check this server's custom headers in Settings.")
         case .redirect:
-            return localized(
-                "A reverse proxy in front of Dockhand tried to redirect the request. Check the server address and this server's custom headers in Settings.",
-                spanish: "Un proxy inverso delante de Dockhand intentó redirigir la solicitud. Revisa la dirección y los headers personalizados de este servidor en Ajustes."
-            )
+            return String(localized: "A reverse proxy in front of Dockhand tried to redirect the request. Check the server address and this server's custom headers in Settings.")
         case .proxyAuthenticationRequired:
-            return localized(
-                "The proxy in front of Dockhand requires authentication. Check this server's custom headers in Settings.",
-                spanish: "El proxy delante de Dockhand requiere autenticación. Revisa los headers personalizados de este servidor en Ajustes."
-            )
+            return String(localized: "The proxy in front of Dockhand requires authentication. Check this server's custom headers in Settings.")
         case .accessDenied:
-            return localized(
-                "The reverse proxy in front of Dockhand rejected the request. The custom headers may be missing, wrong, expired or not allowed by the proxy policy. Check them in Settings.",
-                spanish: "El proxy inverso delante de Dockhand rechazó la solicitud. Puede que los headers personalizados falten, sean incorrectos, hayan caducado o la política del proxy no los permita. Revísalos en Ajustes."
-            )
+            return String(localized: "The reverse proxy in front of Dockhand rejected the request. The custom headers may be missing, wrong, expired or not allowed by the proxy policy. Check them in Settings.")
         case .webPage:
-            return localized(
-                "The server returned a web page instead of the Dockhand API. A reverse proxy may be asking you to sign in, or the address may be wrong. Check the address and custom headers in Settings.",
-                spanish: "El servidor devolvió una página web en lugar de la API de Dockhand. Puede que un proxy inverso esté pidiendo iniciar sesión o que la dirección sea incorrecta. Revisa la dirección y los headers personalizados en Ajustes."
-            )
+            return String(localized: "The server returned a web page instead of the Dockhand API. A reverse proxy may be asking you to sign in, or the address may be wrong. Check the address and custom headers in Settings.")
         }
     }
 
     private static func message(for error: DockhandServiceError) -> String {
         switch error {
         case .invalidResponse:
-            return localized(
-                "Dockhand sent a response the app could not read. Try again or update the server.",
-                spanish: "Dockhand envió una respuesta que la app no pudo leer. Inténtalo de nuevo o actualiza el servidor."
-            )
+            return String(localized: "Dockhand sent a response the app could not read. Try again or update the server.")
         case .logsUnavailable(let reason):
             let suffix = reason.map { " (\($0))" } ?? ""
-            return localized(
-                "Dockhand cannot read logs for this container. Its logging driver may not support reading.\(suffix)",
-                spanish: "Dockhand no puede leer los logs de este contenedor. Es posible que su driver de logs no permita la lectura.\(suffix)"
-            )
+            return String(localized: "Dockhand cannot read logs for this container. Its logging driver may not support reading.\(suffix)")
         case .message(let message):
             let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty
-                ? localized(
-                    "Dockhand could not complete the request.",
-                    spanish: "Dockhand no pudo completar la solicitud."
-                )
+                ? String(localized: "Dockhand could not complete the request.")
                 : trimmed
         case .unexpectedStatus(let code):
             switch code {
             case 401, 403:
-                return localized(
-                    "Dockhand rejected the token. It may be expired, revoked, or missing the required permissions.",
-                    spanish: "Dockhand rechazó el token. Puede haber caducado, estar revocado o no tener los permisos necesarios."
-                )
+                return String(localized: "Dockhand rejected the token. It may be expired, revoked, or missing the required permissions.")
             case 404:
-                return localized(
-                    "Dockhand could not find the requested resource. Refresh and try again.",
-                    spanish: "Dockhand no encontró el recurso solicitado. Actualiza e inténtalo de nuevo."
-                )
+                return String(localized: "Dockhand could not find the requested resource. Refresh and try again.")
             case 408, 504:
-                return localized(
-                    "Dockhand took too long to respond. Check the server connection and try again.",
-                    spanish: "Dockhand tardó demasiado en responder. Revisa la conexión del servidor e inténtalo de nuevo."
-                )
+                return String(localized: "Dockhand took too long to respond. Check the server connection and try again.")
             case 500..<600:
-                return localized(
-                    "Dockhand reported a server error. Try again in a moment.",
-                    spanish: "Dockhand informó de un error del servidor. Inténtalo de nuevo en un momento."
-                )
+                return String(localized: "Dockhand reported a server error. Try again in a moment.")
             default:
-                return localized(
-                    "Dockhand could not complete the request. Try again in a moment.",
-                    spanish: "Dockhand no pudo completar la solicitud. Inténtalo de nuevo en un momento."
-                )
+                return String(localized: "Dockhand could not complete the request. Try again in a moment.")
             }
         }
     }
@@ -186,55 +129,25 @@ enum DockhandUserFacingErrorFormatter {
     private static func message(for code: URLError.Code) -> String {
         switch code {
         case .timedOut:
-            return localized(
-                "Could not connect to Dockhand. Check that the server is online and that your network or VPN is connected.",
-                spanish: "No se pudo conectar con Dockhand. Comprueba que el servidor esté encendido y que estés en la red o VPN correcta."
-            )
+            return String(localized: "Could not connect to Dockhand. Check that the server is online and that your network or VPN is connected.")
         case .notConnectedToInternet:
-            return localized(
-                "No internet connection. Connect to a network and try again.",
-                spanish: "No hay conexión a internet. Conéctate a una red e inténtalo de nuevo."
-            )
+            return String(localized: "No internet connection. Connect to a network and try again.")
         case .networkConnectionLost:
-            return localized(
-                "The connection to Dockhand was interrupted. Try again.",
-                spanish: "La conexión con Dockhand se interrumpió. Inténtalo de nuevo."
-            )
+            return String(localized: "The connection to Dockhand was interrupted. Try again.")
         case .cannotFindHost, .dnsLookupFailed:
-            return localized(
-                "Could not find the Dockhand server. Check the server address in Settings.",
-                spanish: "No se encontró el servidor Dockhand. Revisa la dirección del servidor en Ajustes."
-            )
+            return String(localized: "Could not find the Dockhand server. Check the server address in Settings.")
         case .cannotConnectToHost:
-            return localized(
-                "Could not reach the Dockhand server. Check that it is online and reachable from this network.",
-                spanish: "No se pudo acceder al servidor Dockhand. Comprueba que esté encendido y accesible desde esta red."
-            )
+            return String(localized: "Could not reach the Dockhand server. Check that it is online and reachable from this network.")
         case .appTransportSecurityRequiresSecureConnection:
-            return localized(
-                "iOS blocked this insecure connection. Use HTTPS or a server address on your local network.",
-                spanish: "iOS bloqueó esta conexión no segura. Usa HTTPS o una dirección de servidor de tu red local."
-            )
+            return String(localized: "iOS blocked this insecure connection. Use HTTPS or a server address on your local network.")
         case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid:
-            return localized(
-                "The secure connection to Dockhand failed. Check the server certificate or URL.",
-                spanish: "Falló la conexión segura con Dockhand. Revisa el certificado o la URL del servidor."
-            )
+            return String(localized: "The secure connection to Dockhand failed. Check the server certificate or URL.")
         case .userAuthenticationRequired:
-            return localized(
-                "Dockhand requires authentication. Check the server token in Settings.",
-                spanish: "Dockhand requiere autenticación. Revisa el token del servidor en Ajustes."
-            )
+            return String(localized: "Dockhand requires authentication. Check the server token in Settings.")
         case .cancelled:
-            return localized(
-                "The request was cancelled.",
-                spanish: "La solicitud se canceló."
-            )
+            return String(localized: "The request was cancelled.")
         default:
-            return localized(
-                "Could not connect to Dockhand. Check the server connection and try again.",
-                spanish: "No se pudo conectar con Dockhand. Revisa la conexión del servidor e inténtalo de nuevo."
-            )
+            return String(localized: "Could not connect to Dockhand. Check the server connection and try again.")
         }
     }
 
@@ -268,7 +181,9 @@ enum DockhandUserFacingErrorFormatter {
             ("Code=-1200", .secureConnectionFailed),
             ("Code=-1202", .serverCertificateUntrusted),
             ("timed out", .timedOut),
-            ("agotado el tiempo", .timedOut)
+            ("agotado el tiempo", .timedOut),
+            ("Zeitüberschreitung", .timedOut),
+            ("requête a expiré", .timedOut)
         ]
 
         return patterns.first { text.localizedCaseInsensitiveContains($0.0) }?.1
@@ -298,14 +213,6 @@ enum DockhandUserFacingErrorFormatter {
             error.localizedDescription,
             (error as NSError).debugDescription
         ].joined(separator: "\n")
-    }
-
-    private static func localized(_ english: String, spanish: String) -> String {
-        if Locale.autoupdatingCurrent.language.languageCode?.identifier == "es" {
-            return spanish
-        }
-
-        return english
     }
 }
 
