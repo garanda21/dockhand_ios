@@ -289,7 +289,7 @@ private struct TagEditor: View {
                     }
                 }
             }
-            .navigationTitle(tag.id == 0 ? String(localized: "New tag") : String(localized: "Edit tag"))
+            .navigationTitle(tag.id == 0 ? String(localized: "New tag") : String(localized: "editTag.title", defaultValue: "Edit tag"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

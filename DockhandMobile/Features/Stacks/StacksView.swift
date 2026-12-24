@@ -843,7 +843,7 @@ private struct StackContainerCard: View {
                     .lineLimit(2)
             }
 
-            Text(container.status.localizedDockhandStateLabel)
+            Text(container.status.localizedDockerRuntimeText)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 

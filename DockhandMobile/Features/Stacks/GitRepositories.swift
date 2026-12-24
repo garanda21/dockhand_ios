@@ -276,7 +276,7 @@ private struct ConnectRepository: View {
             }
             .textInputAutocapitalization(.never).autocorrectionDisabled()
             .disabled(saving)
-            .navigationTitle("Connect repository")
+            .navigationTitle(String(localized: "connectRepository.title", defaultValue: "Connect repository"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
@@ -471,7 +471,9 @@ private struct GitSettingsView: View {
             }
             .disabled(saving)
             .textInputAutocapitalization(.never).autocorrectionDisabled()
-            .navigationTitle(source == nil ? String(localized: "New Git stack") : String(localized: "Git settings"))
+            .navigationTitle(source == nil
+                ? String(localized: "newGitStack.title", defaultValue: "New Git stack")
+                : String(localized: "gitSettings.title", defaultValue: "Git settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }

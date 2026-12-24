@@ -1004,7 +1004,10 @@ final class DockhandMobileTests: XCTestCase {
     func testContainerLogErrorKeepsAuthenticationStatus() {
         let error = DockhandService.containerLogError(statusCode: 403, data: Data())
 
-        XCTAssertTrue(error.dockhandUserFacingMessage.localizedCaseInsensitiveContains("token"))
+        XCTAssertEqual(
+            error.dockhandUserFacingMessage,
+            String(localized: "Dockhand rejected the token. It may be expired, revoked, or missing the required permissions.")
+        )
     }
 
     func testUpdateCheckJobDecodesProgressAndResult() throws {
@@ -1126,8 +1129,11 @@ final class DockhandMobileTests: XCTestCase {
         )
 
         let message = error.dockhandUserFacingMessage
-        XCTAssertTrue(message.localizedCaseInsensitiveContains("token"))
-        XCTAssertTrue(message.localizedCaseInsensitiveContains("Dockhand"))
+        let detail = String(localized: "Dockhand rejected the token. It may be expired, revoked, or missing the required permissions.")
+        XCTAssertEqual(
+            message,
+            String(localized: "Dockhand is online, but its environments could not be loaded. \(detail)")
+        )
         XCTAssertNotEqual(message, DockhandServiceError.unexpectedStatus(403).dockhandUserFacingMessage)
     }
 
@@ -1144,11 +1150,10 @@ final class DockhandMobileTests: XCTestCase {
         )
         let message = error.dockhandUserFacingMessage
 
-        XCTAssertTrue(
-            message.localizedCaseInsensitiveContains("selected Docker environment")
-                || message.localizedCaseInsensitiveContains("entorno Docker seleccionado")
+        XCTAssertEqual(
+            message,
+            String(localized: "Dockhand is online, but the selected Docker environment could not be reached. Check the environment or Hawser connection.")
         )
-        XCTAssertTrue(message.localizedCaseInsensitiveContains("Hawser"))
         XCTAssertFalse(message.localizedCaseInsensitiveContains("listStacks"))
         XCTAssertFalse(message.localizedCaseInsensitiveContains("NSURLErrorDomain"))
     }
@@ -1160,18 +1165,17 @@ final class DockhandMobileTests: XCTestCase {
         )
         let message = error.dockhandUserFacingMessage
 
-        XCTAssertTrue(
-            message.localizedCaseInsensitiveContains("selected environment")
-                || message.localizedCaseInsensitiveContains("entorno seleccionado")
-        )
-        XCTAssertTrue(
-            message.localizedCaseInsensitiveContains("server error")
-                || message.localizedCaseInsensitiveContains("error del servidor")
+        let detail = String(localized: "Dockhand reported a server error. Try again in a moment.")
+        XCTAssertEqual(
+            message,
+            String(localized: "Dockhand is online, but data could not be loaded from the selected environment. \(detail)")
         )
     }
 
     func testByteFormattingUsesBinaryUnits() {
-        XCTAssertTrue(1_048_576.dockhandByteCount.contains("MB"))
+        // Compare the number only, since the unit symbol is localized ("MB", "Mo").
+        XCTAssertEqual(1_048_576.dockhandByteCount.filter(\.isNumber), "1")
+        XCTAssertNotEqual(1_000_000.dockhandByteCount.filter(\.isNumber), "1")
     }
 
     func testComposeValidationAcceptsValidYAML() throws {
@@ -1262,12 +1266,11 @@ final class DockhandMobileTests: XCTestCase {
     func testUserFacingErrorMapsAuthenticationStatus() {
         let message = DockhandServiceError.unexpectedStatus(401).dockhandUserFacingMessage
 
-        XCTAssertTrue(message.contains("token"))
-        XCTAssertFalse(message.contains("401"))
-        XCTAssertTrue(
-            message.localizedCaseInsensitiveContains("expired")
-                || message.localizedCaseInsensitiveContains("caducado")
+        XCTAssertEqual(
+            message,
+            String(localized: "Dockhand rejected the token. It may be expired, revoked, or missing the required permissions.")
         )
+        XCTAssertFalse(message.contains("401"))
     }
 
     func testUserFacingErrorDetectsCancellation() {
@@ -1478,6 +1481,29 @@ final class DockhandMobileTests: XCTestCase {
         )
 
         XCTAssertEqual(actionable.map(\.containerID), ["live"])
+    }
+
+    func testRestartingRuntimeTextKeepsWholePhrase() {
+        let elapsed = String(format: String(localized: "%d seconds"), locale: .current, 3)
+        let expected = String(
+            format: String(localized: "Restarting, exited with code %1$@ %2$@ ago"),
+            locale: .current,
+            "1",
+            elapsed
+        )
+
+        let text = "Restarting (1) 3 seconds ago".localizedDockerRuntimeText
+        XCTAssertEqual(text, expected)
+        XCTAssertTrue(text.contains("1") && text.contains(elapsed))
+    }
+
+    func testStartingHealthRuntimeTextIsFullyLocalized() {
+        let elapsed = String(format: String(localized: "%d hours"), locale: .current, 2)
+
+        XCTAssertEqual(
+            "Up 2 hours (health: starting)".localizedDockerRuntimeText,
+            String(localized: "Up ") + elapsed + String(localized: " (health: starting)")
+        )
     }
 
     func testExitedRuntimeTextKeepsWholePhrase() {

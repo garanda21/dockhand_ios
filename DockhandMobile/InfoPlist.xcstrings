@@ -5,6 +5,12 @@
       "comment" : "App display name",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12,6 +18,12 @@
           }
         },
         "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand"
+          }
+        },
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dockhand"
@@ -35,6 +47,12 @@
       "comment" : "Privacy prompt explaining why Dockhand needs access to servers on the local network",
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand verbindet sich mit Servern in deinem lokalen Netzwerk, damit du deine Container verwalten kannst."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -45,6 +63,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dockhand se conecta a servidores de tu red local para que puedas gestionar tus contenedores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand se connecte aux serveurs de votre réseau local pour vous permettre de gérer vos conteneurs."
           }
         }
       }
