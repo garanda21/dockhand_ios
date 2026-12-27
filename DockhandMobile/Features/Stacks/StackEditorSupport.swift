@@ -130,11 +130,7 @@ struct SyntaxHighlightingTextEditor: UIViewRepresentable {
     func updateUIView(_ uiView: UITextView, context: Context) {
         context.coordinator.parent = self
         context.coordinator.applyHighlight(to: uiView)
-        if isFocused, !uiView.isFirstResponder {
-            uiView.becomeFirstResponder()
-        } else if !isFocused, uiView.isFirstResponder {
-            uiView.resignFirstResponder()
-        }
+        context.coordinator.dismissKeyboardIfNeeded(uiView)
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
@@ -146,6 +142,15 @@ struct SyntaxHighlightingTextEditor: UIViewRepresentable {
 
         init(parent: SyntaxHighlightingTextEditor) {
             self.parent = parent
+        }
+
+        func dismissKeyboardIfNeeded(_ view: UITextView) {
+            guard !parent.isFocused, view.isFirstResponder else { return }
+            // Resigning during updateUIView can re-enter SwiftUI's responder graph.
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let view, !self.parent.isFocused, view.isFirstResponder else { return }
+                view.resignFirstResponder()
+            }
         }
 
         func makeAccessoryToolbar() -> UIToolbar {
@@ -187,7 +192,7 @@ struct SyntaxHighlightingTextEditor: UIViewRepresentable {
             guard parent.isFocused != isFocused else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                guard self.parent.isFocused != isFocused else { return }
+                guard self.textView?.isFirstResponder == isFocused, self.parent.isFocused != isFocused else { return }
                 self.parent.isFocused = isFocused
             }
         }

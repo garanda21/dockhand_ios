@@ -2,10 +2,47 @@ import XCTest
 import Security
 import Synchronization
 import SwiftUI
+import UIKit
 @testable import DockhandMobile
 import DockhandAPI
 
 final class DockhandMobileTests: XCTestCase {
+    @MainActor
+    func testStackEditorDefersDismissalAndHonorsRenewedFocus() async {
+        final class Editor: UITextView {
+            var dismissals = 0
+            var simulatedFocus = false
+            override var isFirstResponder: Bool { simulatedFocus }
+            override func resignFirstResponder() -> Bool {
+                guard simulatedFocus else { return false }
+                simulatedFocus = false
+                dismissals += 1
+                return true
+            }
+        }
+        let view = Editor()
+        view.simulatedFocus = true
+        let coordinator = SyntaxHighlightingTextEditor(
+            text: .constant(""), isFocused: .constant(false), kind: .yaml
+        ).makeCoordinator()
+
+        coordinator.dismissKeyboardIfNeeded(view)
+        XCTAssertEqual(view.dismissals, 0)
+        coordinator.parent = SyntaxHighlightingTextEditor(text: .constant(""), isFocused: .constant(true), kind: .env)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertEqual(view.dismissals, 0)
+
+        coordinator.parent = SyntaxHighlightingTextEditor(text: .constant(""), isFocused: .constant(false), kind: .env)
+        coordinator.dismissKeyboardIfNeeded(view)
+        XCTAssertEqual(view.dismissals, 0)
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        XCTAssertEqual(view.dismissals, 1)
+    }
+
     @MainActor
     func testPullByteCountsIgnoreNegativeValuesAndSaturate() {
         let store = ImagesStore()
