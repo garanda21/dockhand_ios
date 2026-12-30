@@ -98,6 +98,10 @@ struct SettingsList: View {
                 ServerSyncSettingsView(appModel: appModel)
             }
 
+            Section {
+                AppLockSettingsView()
+            }
+
             Section(String(localized: "About")) {
                 LabeledContent {
                     Text(verbatim: appVersionText)
@@ -217,6 +221,9 @@ struct SettingsView: View {
                 }
 
                 ServerSyncSettingsView(appModel: appModel)
+                    .padding(16)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                AppLockSettingsView()
                     .padding(16)
                     .glassEffect(.regular, in: .rect(cornerRadius: 22))
                 aboutCard
@@ -1085,7 +1092,7 @@ private struct ServerProfileDetailView: View {
 
     @MainActor
     private func deleteProfile() async {
-        guard let profileID else { return }
+        guard let profileID, await AppLock.shared.authorizeSensitiveAction() else { return }
 
         await appModel.deleteServerProfile(profileID)
         dismiss()

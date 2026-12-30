@@ -33,7 +33,10 @@ struct ServerSyncSettingsView: View {
                 appModel.serverSync.disable(removeLocal: false)
             }
             Button(String(localized: "Remove servers from this device"), role: .destructive) {
-                appModel.serverSync.disable(removeLocal: true)
+                Task {
+                    guard await AppLock.shared.authorizeSensitiveAction() else { return }
+                    appModel.serverSync.disable(removeLocal: true)
+                }
             }
             Button(String(localized: "Cancel"), role: .cancel) {}
         } message: {

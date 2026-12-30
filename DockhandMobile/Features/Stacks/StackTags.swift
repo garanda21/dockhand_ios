@@ -211,7 +211,12 @@ struct StackTagManager: View {
             }
             .alert("Delete server tag?", isPresented: Binding(get: { deletion != nil }, set: { if !$0 { deletion = nil } }),
                    presenting: deletion) { tag in
-                Button("Delete", role: .destructive) { run { service, _ in try await service.saveTag(tag, delete: true) } }
+                Button("Delete", role: .destructive) {
+                    Task {
+                        guard await AppLock.shared.authorizeSensitiveAction() else { return }
+                        run { service, _ in try await service.saveTag(tag, delete: true) }
+                    }
+                }
                 Button("Cancel", role: .cancel) {}
             } message: { tag in
                 Text("Delete “\(tag.name)” from the entire server?")

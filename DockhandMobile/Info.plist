@@ -54,6 +54,8 @@
 			</dict>
 		</dict>
 	</dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Dockhand uses Face ID to unlock the app and confirm sensitive actions.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Dockhand connects to servers on your local network so you can manage your containers.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
