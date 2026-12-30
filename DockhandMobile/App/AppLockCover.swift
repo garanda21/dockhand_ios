@@ -8,7 +8,9 @@ final class DockhandAppDelegate: NSObject, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
-        configuration.delegateClass = AppLockSceneDelegate.self
+        if connectingSceneSession.role == .windowApplication {
+            configuration.delegateClass = AppLockSceneDelegate.self
+        }
         return configuration
     }
 }
@@ -49,6 +51,8 @@ final class AppLockSceneDelegate: NSObject, UIWindowSceneDelegate {
             coverWindow.isHidden = true
             self.coverWindow = nil
             if wasKey { (previousKeyWindow ?? appWindows.first)?.makeKey() }
+            // Move VoiceOver focus from the removed cover back to the app.
+            UIAccessibility.post(notification: .screenChanged, argument: nil)
             return
         }
 
