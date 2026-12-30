@@ -62,6 +62,7 @@ Pushing a `v*` tag that points to `main` creates the GitHub Release automaticall
 - List images and inspect image details, tags, labels, digests and usage.
 - Pull images, tag images, delete images or tags where supported by Dockhand.
 - Prune dangling images or unused images for the selected environment.
+- Optionally lock the app with Face ID, Touch ID or the device passcode, and require authentication before shells, deletions, bringing stacks down and pruning.
 
 ## Project Status
 

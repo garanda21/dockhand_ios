@@ -674,6 +674,9 @@ private struct StackEditorView: View {
     }
 
     private func runStackAction(_ action: StackAction) async {
+        if action == .down {
+            guard await AppLock.shared.authorizeSensitiveAction() else { return }
+        }
         guard isCurrentScope else { return }
         await store.run(action, stack: liveStack, appModel: appModel)
         saveMessage = store.error
@@ -688,7 +691,7 @@ private struct StackEditorView: View {
     }
 
     private func deleteStack(deleteVolumes: Bool) async {
-        guard isCurrentScope else { return }
+        guard await AppLock.shared.authorizeSensitiveAction(), isCurrentScope else { return }
         let didDelete = await store.deleteStack(liveStack, appModel: appModel, deleteVolumes: deleteVolumes)
         saveMessage = store.error
         saveMessageIsError = store.error != nil

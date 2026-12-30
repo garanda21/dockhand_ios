@@ -49,6 +49,11 @@
 		EA2200000000000000000001 /* SyncedServerCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000001; };
 		EA2200000000000000000002 /* ServerSyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000002; };
 		EA2200000000000000000003 /* ServerSyncSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000003; };
+		EA2200000000000000000100 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000100 /* AppLock.swift */; };
+		EA2200000000000000000101 /* AppLockCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000101 /* AppLockCover.swift */; };
+		EA2200000000000000000102 /* AppLockSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000102 /* AppLockSettingsView.swift */; };
+		EA2200000000000000000103 /* AppLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000103 /* AppLockTests.swift */; };
+		EA2200000000000000000104 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000104 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +111,11 @@
 		EA1100000000000000000001 /* SyncedServerCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncedServerCredentials.swift; sourceTree = "<group>"; };
 		EA1100000000000000000002 /* ServerSyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSyncStore.swift; sourceTree = "<group>"; };
 		EA1100000000000000000003 /* ServerSyncSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerSyncSettingsView.swift; sourceTree = "<group>"; };
+		EA1100000000000000000100 /* AppLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLock.swift; sourceTree = "<group>"; };
+		EA1100000000000000000101 /* AppLockCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockCover.swift; sourceTree = "<group>"; };
+		EA1100000000000000000102 /* AppLockSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockSettingsView.swift; sourceTree = "<group>"; };
+		EA1100000000000000000103 /* AppLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockTests.swift; sourceTree = "<group>"; };
+		EA1100000000000000000104 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +150,7 @@
 				E5CB4D3D92232BD7A7E04370 /* Info.plist */,
 				DC7935A747A89C9F23582DBC /* InfoPlist.xcstrings */,
 				498DB08A39D3F486DE12FAF5 /* Localizable.xcstrings */,
+				EA1100000000000000000104 /* Assets.xcassets */,
 				7F95D938C11C7EE7B3CC35B0 /* App */,
 				9C4F11BDBB66979A36E86A23 /* Features */,
 				D7E4F1B99D5D427D7EABFF78 /* Services */,
@@ -174,6 +185,7 @@
 				3BB5A8BFE20E01C33FD647EF /* DockhandMobileTests.swift */,
 				CA0A3BB45C8BC1EACD386316 /* GitRepositoryTests.swift */,
 				88365218D8D8BD6E0D510C86 /* StackTagTests.swift */,
+				EA1100000000000000000103 /* AppLockTests.swift */,
 			);
 			path = DockhandMobileTests;
 			sourceTree = "<group>";
@@ -208,6 +220,7 @@
 			children = (
 				0D3266A680155F8775A56868 /* AppModel.swift */,
 				0137260725D9D7D6B14F4E71 /* DockhandMobileApp.swift */,
+				EA1100000000000000000101 /* AppLockCover.swift */,
 				956D5C8E99FCD80742BF586C /* DockhandRootView.swift */,
 			);
 			path = App;
@@ -263,6 +276,7 @@
 				6945D3BE7FFCE50A45EE56BC /* DockhandService+Decoding.swift */,
 				08E6CB656D0F64ACB6AFBAC0 /* KeychainStore.swift */,
 				EA1100000000000000000002 /* ServerSyncStore.swift */,
+				EA1100000000000000000100 /* AppLock.swift */,
 				EA1100000000000000000001 /* SyncedServerCredentials.swift */,
 				EA1100000000000000000000 /* ServerSyncRecord.swift */,
 				3A1F5D851E40D36A5154376B /* PreferencesStore.swift */,
@@ -288,6 +302,7 @@
 				C0A1B2C3D4E5F60718293A4C /* CustomHeadersEditor.swift */,
 				13E28C30131DD132BCF62665 /* SettingsView.swift */,
 				EA1100000000000000000003 /* ServerSyncSettingsView.swift */,
+				EA1100000000000000000102 /* AppLockSettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -379,6 +394,7 @@
 			files = (
 				DF33CE477876CC44B55FBB57 /* InfoPlist.xcstrings in Resources */,
 				DD1BA613F8CBF3C67B34A862 /* Localizable.xcstrings in Resources */,
+				EA2200000000000000000104 /* Assets.xcassets in Resources */,
 				77FD9371154AEFF7152A9686 /* dockhand_glass.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -398,6 +414,7 @@
 				058D6BC2FCEEC7E05E612A86 /* ContainersView.swift in Sources */,
 				08E2113390C6F91FDC518AE6 /* DashboardView.swift in Sources */,
 				19230378F2960C2E17D37712 /* DockhandMobileApp.swift in Sources */,
+				EA2200000000000000000101 /* AppLockCover.swift in Sources */,
 				1C165AF5EAFAC8DFF5889FFE /* DockhandRootView.swift in Sources */,
 				FE2A71ABBC45203166737B6E /* DockhandService+Decoding.swift in Sources */,
 				5176FE99527E9678D2EE233E /* DockhandService.swift in Sources */,
@@ -409,7 +426,9 @@
 				4866D6323DEB9849B27209D2 /* ImagesView.swift in Sources */,
 				D259E02834327E2FBF25E5D2 /* KeychainStore.swift in Sources */,
 				EA2200000000000000000003 /* ServerSyncSettingsView.swift in Sources */,
+				EA2200000000000000000102 /* AppLockSettingsView.swift in Sources */,
 				EA2200000000000000000002 /* ServerSyncStore.swift in Sources */,
+				EA2200000000000000000100 /* AppLock.swift in Sources */,
 				EA2200000000000000000001 /* SyncedServerCredentials.swift in Sources */,
 				EA2200000000000000000000 /* ServerSyncRecord.swift in Sources */,
 				AB608708755DE5D3031BCBCE /* PreferencesStore.swift in Sources */,
@@ -433,6 +452,7 @@
 				D26BD96049C112E25D7504BE /* DockhandMobileTests.swift in Sources */,
 				03542AE2731D1D4E72F48681 /* GitRepositoryTests.swift in Sources */,
 				22766B7121FF7E60F23422AD /* StackTagTests.swift in Sources */,
+				EA2200000000000000000103 /* AppLockTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

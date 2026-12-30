@@ -7,6 +7,7 @@ struct ContainerShellView: View {
 
     @State private var store = ContainerShellStore()
     @State private var fontSize: CGFloat = 14
+    @State private var isAuthorized = !AppLock.shared.protectsSensitiveActions
 
     private var isCurrentScope: Bool {
         appModel.isCurrentScope(scope)
@@ -17,6 +18,30 @@ struct ContainerShellView: View {
     }
 
     var body: some View {
+        if isAuthorized {
+            shell
+        } else {
+            ContentUnavailableView {
+                Label("Authentication required", systemImage: "lock")
+            } description: {
+                Text("Authenticate to open a shell in this container.")
+            } actions: {
+                Button("Authenticate") {
+                    Task { await authorize() }
+                }
+                .buttonStyle(.glassProminent)
+            }
+            .navigationTitle(target.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .task { await authorize() }
+        }
+    }
+
+    private func authorize() async {
+        if await AppLock.shared.authorizeSensitiveAction() { isAuthorized = true }
+    }
+
+    private var shell: some View {
         VStack(spacing: 0) {
             shellHeader
                 .padding(.horizontal)

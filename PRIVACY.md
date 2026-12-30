@@ -20,6 +20,8 @@ If you enable iCloud sync, server names, addresses and order also sync through y
 
 The selected server, selected environment and cached server responses stay local. Turning sync off lets you keep the local server records or remove them from that device, without removing the shared iCloud records. Removing a server while sync is enabled propagates the deletion to your other participating devices.
 
+If you enable the app lock, iOS performs the Face ID, Touch ID or passcode check. The app only receives whether it succeeded and never has access to your biometric data or passcode.
+
 ## Network connections
 
 The app connects to the Dockhand servers that you configure and, when you enable sync, uses Apple iCloud services. All requests (container, stack, image, log, backup and terminal data) go directly from your device to your server. The developer has no access to your servers or to any of this traffic.

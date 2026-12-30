@@ -118,7 +118,12 @@ struct ImagesView: View {
                     if let pruneConfirmation {
                         Button(pruneConfirmation.confirmTitle, role: .destructive) {
                             let danglingOnly = pruneConfirmation == .danglingOnly
-                            Task { await store.pruneImages(danglingOnly: danglingOnly, appModel: appModel) }
+                            let scope = appModel.connectionScope
+                            Task {
+                                guard await AppLock.shared.authorizeSensitiveAction(),
+                                      appModel.isCurrentScope(scope) else { return }
+                                await store.pruneImages(danglingOnly: danglingOnly, appModel: appModel)
+                            }
                             self.pruneConfirmation = nil
                         }
                     }
@@ -379,7 +384,11 @@ private struct ImageDetailView: View {
         }
         .confirmationDialog("Delete image", isPresented: $deleteConfirmationPresented, titleVisibility: .visible) {
             Button("Delete image", role: .destructive) {
-                Task { await store.deleteImage(reference: liveImage.id, appModel: appModel) }
+                let imageID = liveImage.id
+                Task {
+                    guard await AppLock.shared.authorizeSensitiveAction(), isCurrentScope else { return }
+                    await store.deleteImage(reference: imageID, appModel: appModel)
+                }
             }
         } message: {
             Text("This removes the full image object from the selected Dockhand environment.")
@@ -390,7 +399,11 @@ private struct ImageDetailView: View {
         ), titleVisibility: .visible) {
             if let target = deleteTagConfirmation {
                 Button("Delete tag", role: .destructive) {
-                    Task { await store.deleteImageTag(target.reference, imageID: liveImage.id, appModel: appModel) }
+                    let imageID = liveImage.id
+                    Task {
+                        guard await AppLock.shared.authorizeSensitiveAction(), isCurrentScope else { return }
+                        await store.deleteImageTag(target.reference, imageID: imageID, appModel: appModel)
+                    }
                     deleteTagConfirmation = nil
                 }
             }

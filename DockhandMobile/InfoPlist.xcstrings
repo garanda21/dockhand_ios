@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSFaceIDUsageDescription" : {
+      "comment" : "Privacy prompt explaining why Dockhand uses Face ID",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand verwendet Face ID, um die App zu entsperren und sensible Aktionen zu bestätigen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand uses Face ID to unlock the app and confirm sensitive actions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand usa Face ID para desbloquear la app y confirmar acciones sensibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockhand utilise Face ID pour déverrouiller l’app et confirmer les actions sensibles."
+          }
+        }
+      }
+    },
     "CFBundleDisplayName" : {
       "comment" : "App display name",
       "extractionState" : "manual",
