@@ -187,6 +187,9 @@ private struct ServerRequest: Sendable {
     let connection: WidgetConnection
     let freshIDs: Set<Int>
 
+    /// Keeps memory low on servers with many environments.
+    private static let maximumRequests = 6
+
     /// `nil` when the server does not answer. Its environments are not tried
     /// then, because the extension has little time to wait for more timeouts.
     func run(
@@ -200,10 +203,18 @@ private struct ServerRequest: Sendable {
             return nil
         }
         let statuses = await withTaskGroup(of: (Int, WidgetStatus?).self) { group in
-            for environment in current where !freshIDs.contains(environment.id) {
-                group.addTask { (environment.id, try? await fetch(connection, environment.id)) }
+            var pending = current.lazy.map(\.id).filter { !freshIDs.contains($0) }.makeIterator()
+            func addNext() {
+                guard let id = pending.next() else { return }
+                group.addTask { (id, try? await fetch(connection, id)) }
             }
-            return await group.reduce(into: [Int: WidgetStatus]()) { $0[$1.0] = $1.1 }
+            for _ in 0..<Self.maximumRequests { addNext() }
+            var result: [Int: WidgetStatus] = [:]
+            while let (id, status) = await group.next() {
+                result[id] = status
+                addNext()
+            }
+            return result
         }
         return ServerResponse(server: server, environments: current, statuses: statuses)
     }

@@ -80,6 +80,7 @@ private struct MediumOverviewView: View {
                 .frame(width: 112)
             Divider()
             EnvironmentList(overview: overview, spacing: 6, font: .caption, rowHeight: 14.5, relativeTo: .caption)
+                .dynamicTypeSize(...EnvironmentList.maximumTextSize)
         }
     }
 }
@@ -105,6 +106,7 @@ private struct LargeOverviewView: View {
             .dimmed(overview.isDisconnected)
             Divider()
             EnvironmentList(overview: overview, spacing: 9, font: .subheadline, rowHeight: 18, relativeTo: .subheadline)
+                .dynamicTypeSize(...EnvironmentList.maximumTextSize)
         }
     }
 
@@ -131,6 +133,10 @@ private struct EnvironmentList: View {
     let overview: WidgetOverview
     let spacing: CGFloat
     let font: Font
+    /// Text in widgets stops growing here, but `ScaledMetric` does not, which
+    /// would leave rows far taller than their text.
+    static let maximumTextSize = DynamicTypeSize.xxxLarge
+
     @ScaledMetric private var rowHeight: CGFloat
 
     init(overview: WidgetOverview, spacing: CGFloat, font: Font, rowHeight: CGFloat, relativeTo style: Font.TextStyle) {
@@ -153,7 +159,8 @@ private struct EnvironmentList: View {
                         }
                     }
                 }
-                if count < overview.items.count {
+                // With room for a single line, the environment matters more.
+                if count < overview.items.count, count < lines {
                     Text("+\(overview.items.count - count) more")
                         .font(.caption2)
                         .foregroundStyle(.secondary)

@@ -907,6 +907,29 @@
         }
       }
     },
+    "This environment no longer exists" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Umgebung existiert nicht mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este entorno ya no existe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet environnement n’existe plus"
+          }
+        }
+      }
+    },
     "Updates" : {
       "extractionState" : "manual",
       "localizations" : {

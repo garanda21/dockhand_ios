@@ -51,6 +51,7 @@ enum WidgetStatusClient {
     enum ClientError: Error {
         case unexpectedStatus(Int)
         case invalidResponse
+        case environmentRemoved
     }
 
     private static let session: URLSession = {
@@ -72,7 +73,15 @@ enum WidgetStatusClient {
             .appending(path: "/api/dashboard/stats")
             .appending(queryItems: [URLQueryItem(name: "env", value: String(environmentID))])
         let requestedAt = Date.now
-        let object = try await json(url, connection: connection, session: session)
+        let object: Any
+        do {
+            object = try await json(url, connection: connection, session: session)
+        } catch ClientError.unexpectedStatus(404) {
+            // Some proxies also answer 404 while the server is down, so only
+            // trust it when the server's own list lacks the environment.
+            let current = try await fetchEnvironments(connection, session: session)
+            throw current.contains { $0.id == environmentID } ? ClientError.unexpectedStatus(404) : .environmentRemoved
+        }
         guard let payload = object as? [String: Any],
               let status = decodeStatus(payload, updatedAt: requestedAt) else {
             throw ClientError.invalidResponse
@@ -98,8 +107,12 @@ enum WidgetStatusClient {
     ) async throws -> [WidgetEnvironment] {
         let object = try await json(connection.baseURL.appending(path: "/api/environments"), connection: connection, session: session)
         guard let payload = object as? [[String: Any]] else { throw ClientError.invalidResponse }
-        return payload.compactMap { item in
-            guard let id = (item["id"] as? NSNumber)?.intValue, let name = item["name"] as? String else { return nil }
+        // Environments missing from this list lose their saved data, so an
+        // entry that cannot be read must not look like a removed environment.
+        return try payload.map { item in
+            guard let id = (item["id"] as? NSNumber)?.intValue, let name = item["name"] as? String else {
+                throw ClientError.invalidResponse
+            }
             return WidgetEnvironment(id: id, name: name)
         }
     }
@@ -150,6 +163,8 @@ enum WidgetContent: Hashable, Sendable {
     case needsServer
     /// The configured server was removed, or nothing is selected.
     case needsEnvironment
+    /// The environment was deleted on the server.
+    case environmentRemoved
     /// Nothing was ever loaded for this environment.
     case unavailable(WidgetTarget)
     /// `isStale` means the last refresh failed and older data is shown.
@@ -157,7 +172,7 @@ enum WidgetContent: Hashable, Sendable {
 
     var target: WidgetTarget? {
         switch self {
-        case .needsServer, .needsEnvironment: nil
+        case .needsServer, .needsEnvironment, .environmentRemoved: nil
         case .unavailable(let target), .status(_, let target, _): target
         }
     }
@@ -202,12 +217,21 @@ enum WidgetStatusLoader {
         }
 
         if let current = connection(target.profileID),
-           current.baseURL == store.server(target.profileID)?.baseURL,
-           let status = try? await fetch(current, target.environmentID) {
-            // The server may have been edited or removed while the request was running.
-            guard store.server(target.profileID)?.baseURL == current.baseURL else { return cached(configured, store: store) }
-            store.saveStatus(status, for: target)
-            return .status(status, target, isStale: false)
+           current.baseURL == store.server(target.profileID)?.baseURL {
+            // The server may be edited or removed while the request is running.
+            func isCurrent() -> Bool { store.server(target.profileID)?.baseURL == current.baseURL }
+            do {
+                let status = try await fetch(current, target.environmentID)
+                guard isCurrent() else { return cached(configured, store: store) }
+                store.saveStatus(status, for: target)
+                return .status(status, target, isStale: false)
+            } catch WidgetStatusClient.ClientError.environmentRemoved {
+                guard isCurrent() else { return cached(configured, store: store) }
+                store.removeStatuses { $0 == target }
+                return .environmentRemoved
+            } catch {
+                // Falls back to the last known data below.
+            }
         }
 
         guard let status = store.status(for: target) else { return .unavailable(target) }

@@ -14,6 +14,8 @@ struct EnvironmentStatusView: View {
             MessageView(text: "Add a server in Dockhand", systemImage: "server.rack")
         case .needsEnvironment:
             MessageView(text: "Choose an environment", systemImage: "square.stack.3d.up.slash")
+        case .environmentRemoved:
+            MessageView(text: "This environment no longer exists", systemImage: "square.stack.3d.up.slash")
         case .unavailable:
             MessageView(text: "The server is not responding", systemImage: "wifi.exclamationmark")
         }

@@ -114,6 +114,17 @@ final class WidgetTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(stale, .status(old, target, isStale: true))
     }
 
+    func testLoaderReportsAnEnvironmentDeletedOnTheServer() async {
+        store.servers = [home]
+        store.saveStatus(status(updatedAt: now.addingTimeInterval(-3600)), for: target)
+        let content = await WidgetStatusLoader.load(target, store: store, now: now, connection: { _ in connection() }, fetch: { _, _ in
+            throw WidgetStatusClient.ClientError.environmentRemoved
+        })
+        XCTAssertEqual(content, .environmentRemoved)
+        XCTAssertFalse(content.needsRetry)
+        XCTAssertNil(store.status(for: target))
+    }
+
     func testLoaderReusesRecentDataWithoutARequest() async {
         store.servers = [home]
         let recent = status(updatedAt: now.addingTimeInterval(-30))
@@ -315,6 +326,28 @@ final class WidgetTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(moved, .unavailable)
     }
 
+    func testOverviewLimitsSimultaneousRequests() async throws {
+        store.servers = [home]
+        let now = now
+        let counter = RequestCounter()
+        let result = try overview(await WidgetOverviewLoader.load(
+            nil, store: store, now: now, connection: { _ in self.connection() },
+            environments: { _ in (1...20).map { .init(id: $0, name: "Environment \($0)") } },
+            fetch: { _, id in
+                await counter.begin()
+                try await Task.sleep(for: .milliseconds(20))
+                await counter.end()
+                if id == 3 { throw URLError(.timedOut) }
+                return self.named("Environment \(id)", updatedAt: now)
+            }
+        ))
+        let (total, maximum) = await (counter.total, counter.maximum)
+        XCTAssertEqual(total, 20)
+        XCTAssertEqual(maximum, 6)
+        XCTAssertEqual(result.online, 19)
+        XCTAssertEqual(result.unknown, 1)
+    }
+
     // MARK: Client
 
     func testClientDecodesTheSameValuesAsTheApp() throws {
@@ -346,6 +379,31 @@ final class WidgetTests: XCTestCase, @unchecked Sendable {
         } catch WidgetStatusClient.ClientError.unexpectedStatus(let code) {
             XCTAssertEqual(code, 401)
         }
+    }
+
+    func testClientOnlyReportsRemovalWhenTheServerListConfirmsIt() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [WidgetProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        // The stub answers 404 for both, but still lists environment 8.
+        for (id, isRemoved) in [(8, false), (9, true)] {
+            do {
+                _ = try await WidgetStatusClient.fetchStatus(connection("https://list.test"), environmentID: id, session: session)
+                XCTFail("Expected an error")
+            } catch WidgetStatusClient.ClientError.environmentRemoved {
+                XCTAssertTrue(isRemoved)
+            } catch WidgetStatusClient.ClientError.unexpectedStatus(404) {
+                XCTAssertFalse(isRemoved)
+            }
+        }
+
+        // A list that cannot be read in full is a failure, not a shorter list.
+        do {
+            _ = try await WidgetStatusClient.fetchEnvironments(connection("https://broken.test"), session: session)
+            XCTFail("Expected an error")
+        } catch WidgetStatusClient.ClientError.invalidResponse {}
     }
 
     // MARK: Publisher
@@ -406,6 +464,20 @@ final class WidgetTests: XCTestCase, @unchecked Sendable {
     }
 }
 
+private actor RequestCounter {
+    private var active = 0
+    private(set) var maximum = 0
+    private(set) var total = 0
+
+    func begin() {
+        active += 1
+        total += 1
+        maximum = max(maximum, active)
+    }
+
+    func end() { active -= 1 }
+}
+
 private final class WidgetProtocol: URLProtocol, @unchecked Sendable {
     static let stats = """
     {"id":7,"name":"Production","online":true,
@@ -419,15 +491,25 @@ private final class WidgetProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 
     override func startLoading() {
+        switch (request.url?.host(), request.url?.path()) {
+        case ("list.test", "/api/environments"): return respond(200, #"[{"id":8,"name":"Edge"}]"#)
+        case ("broken.test", _): return respond(200, #"[{"id":8,"name":"Edge"},{"id":"x"}]"#)
+        case ("list.test", _): return respond(404, "{}")
+        default: break
+        }
         let authorized = request.url?.absoluteString == "https://home.test/api/dashboard/stats?env=7"
             && request.value(forHTTPHeaderField: "Authorization") == "Bearer secret"
             && request.value(forHTTPHeaderField: "X-Proxy") == "key"
+        respond(authorized ? 200 : 401, authorized ? Self.stats : "{}")
+    }
+
+    private func respond(_ statusCode: Int, _ body: String) {
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: authorized ? 200 : 401, httpVersion: nil,
+            url: request.url!, statusCode: statusCode, httpVersion: nil,
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data((authorized ? Self.stats : "{}").utf8))
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 }

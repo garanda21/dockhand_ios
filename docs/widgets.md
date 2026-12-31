@@ -9,9 +9,9 @@ Both widgets are read-only and support the circular, rectangular and inline Lock
 
 - The app writes servers, the current selection and the latest dashboard result to the App Group `group.garanda.dockhand.mobile`, and reloads the widgets when the state changes. Resource usage alone reloads them at most every five minutes.
 - The extension calls `/api/dashboard/stats` itself. It asks iOS for a refresh every 30 minutes, or 15 after a failure. iOS decides the actual time.
-- When a request fails, the widget keeps the last known data, dimmed and with its age, and says that it cannot connect instead of showing the old health. Without earlier data it only shows that message. It never shows sample data outside the widget gallery.
+- When a request fails, the widget keeps the last known data, dimmed and with its age, and says that it cannot connect instead of showing the old health. Without earlier data it only shows that message. It never shows sample data outside the widget gallery. An environment that was deleted on the server is reported as such.
 - A status less than a minute old is reused instead of requested again.
-- The overview asks each server for its environments and then loads their statuses in parallel. An environment that fails keeps its own last known data. When a server does not answer, its environments are not tried one by one.
+- The overview asks each server for its environments and then loads their statuses in parallel, at most six at a time per server. An environment that fails keeps its own last known data. When a server does not answer, its environments are not tried one by one.
 - A server that does not answer within five seconds, for example because it is behind a VPN that is off, is skipped so it does not hold back the others. Environments of a reachable server get up to 20 seconds, because remote hosts can be slow. The overview only asks for the earlier retry when nothing could be updated.
 - Both widgets share the saved statuses.
 
