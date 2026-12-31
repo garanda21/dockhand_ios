@@ -63,6 +63,7 @@ Pushing a `v*` tag that points to `main` creates the GitHub Release automaticall
 - Pull images, tag images, delete images or tags where supported by Dockhand.
 - Prune dangling images or unused images for the selected environment.
 - Optionally lock the app with Face ID, Touch ID or the device passcode, and require authentication before shells, deletions, bringing stacks down and pruning.
+- Add Home Screen and Lock Screen widgets with the status of one environment or a summary of all of them.
 
 ## Project Status
 
@@ -81,9 +82,11 @@ Contributions are welcome, especially in these areas:
 
 ## Architecture
 
-The repository is split into two main parts:
+The repository is split into these main parts:
 
 - `DockhandMobile`: the SwiftUI iOS app.
+- `DockhandWidgets`: the WidgetKit extension.
+- `DockhandShared`: the small amount of code compiled into both. See [widgets](docs/widgets.md).
 - `DockhandAPI`: a Swift package generated from [Dockhand's](https://github.com/Finsys/dockhand) OpenAPI schema.
 
 The app uses:

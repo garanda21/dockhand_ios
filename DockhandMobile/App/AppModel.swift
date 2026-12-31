@@ -151,7 +151,35 @@ final class AppModel {
     func bootstrap() async {
         serverSync.onChange = { [weak self] in self?.applySyncedServers() }
         serverSync.refresh()
+        publishWidgetServers()
         await refreshEnvironments(forceEnvironmentReset: false)
+    }
+
+    /// Mirrors servers, credentials and the current selection for the widgets.
+    private func publishWidgetServers() {
+        let profiles = PreferencesStore.serverProfiles
+        let selection = selectedProfileID.flatMap { profileID in
+            selectedEnvironmentID.map { WidgetTarget(profileID: profileID, environmentID: $0) }
+        }
+        WidgetPublisher.syncServers(
+            profiles,
+            pendingProfileIDs: Set(profiles.map(\.id).filter { serverSync.isPending($0) }),
+            selection: selection
+        )
+    }
+
+    /// Opens the environment a widget points to. Unknown servers are ignored, so
+    /// a stale widget or a foreign link cannot change the selection.
+    @discardableResult
+    func openEnvironment(_ target: WidgetTarget) async -> Bool {
+        guard serverProfiles.contains(where: { $0.id == target.profileID }) else { return false }
+        if selectedProfileID != target.profileID {
+            PreferencesStore.setSelectedEnvironmentID(target.environmentID, for: target.profileID)
+            await selectServerProfile(target.profileID)
+        } else if environments.isEmpty || environments.contains(where: { $0.id == target.environmentID }) {
+            selectEnvironment(target.environmentID)
+        }
+        return true
     }
 
     /// Persists the profile immediately. Reconnecting runs in the background so
@@ -208,6 +236,7 @@ final class AppModel {
             activateProfile(targetID)
             scheduleProfileRefresh(reset: true)
         }
+        publishWidgetServers()
         return true
     }
 
@@ -218,6 +247,7 @@ final class AppModel {
         PreferencesStore.removeSelectedEnvironmentID(for: profileID)
         PreferencesStore.removeCachedDashboardSnapshots(for: profileID)
         KeychainStore.deleteCredentials(profileID: profileID)
+        publishWidgetServers()
 
         if selectedProfileID == profileID {
             activateProfile(serverProfiles.first?.id)
@@ -235,9 +265,12 @@ final class AppModel {
         serverProfiles = reordered
         PreferencesStore.serverProfiles = reordered
         serverSync.reorder(reordered)
+        publishWidgetServers()
     }
 
     private func applySyncedServers() {
+        // Also covers changes to servers that are not the active one.
+        defer { publishWidgetServers() }
         let profiles = PreferencesStore.serverProfiles
         let active = profiles.first(where: { $0.id == selectedProfileID }) ?? profiles.first
         let pending = serverSync.isPending(active?.id ?? "")
@@ -290,6 +323,7 @@ final class AppModel {
         environments = []
         environmentError = nil
         lastHealthStatus = nil
+        publishWidgetServers()
     }
 
     func refreshEnvironments(forceEnvironmentReset: Bool = false) async {
@@ -357,6 +391,11 @@ final class AppModel {
             }
 
             PreferencesStore.setSelectedEnvironmentID(selectedEnvironmentID, for: profileID)
+            publishWidgetServers()
+            WidgetPublisher.updateEnvironments(
+                environments.map { WidgetEnvironment(id: $0.id, name: $0.name) },
+                profileID: profileID
+            )
         } catch {
             guard loadToken == environmentsLoadToken, selectedProfile?.id == profileID, !error.isDockhandCancellation else { return }
             // Keep the last known environments so screens recover on their own
@@ -441,6 +480,7 @@ final class AppModel {
         if let profileID = selectedProfile?.id {
             PreferencesStore.setSelectedEnvironmentID(environmentID, for: profileID)
         }
+        publishWidgetServers()
     }
 
     func requestDashboardRefresh() {

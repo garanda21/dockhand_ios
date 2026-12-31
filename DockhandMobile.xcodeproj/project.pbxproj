@@ -54,6 +54,24 @@
 		EA2200000000000000000102 /* AppLockSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000102 /* AppLockSettingsView.swift */; };
 		EA2200000000000000000103 /* AppLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000103 /* AppLockTests.swift */; };
 		EA2200000000000000000104 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000104 /* Assets.xcassets */; };
+		EA4400000000000000000100 /* WidgetSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000100 /* WidgetSharedStore.swift */; };
+		EA4400000000000000000101 /* WidgetStatusLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000101 /* WidgetStatusLoader.swift */; };
+		EA4400000000000000000102 /* WidgetPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000102 /* WidgetPublisher.swift */; };
+		EA4400000000000000000110 /* WidgetSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000100 /* WidgetSharedStore.swift */; };
+		EA4400000000000000000111 /* WidgetStatusLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000101 /* WidgetStatusLoader.swift */; };
+		EA4400000000000000000112 /* DockhandWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000103 /* DockhandWidgetsBundle.swift */; };
+		EA4400000000000000000113 /* SelectEnvironmentIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000104 /* SelectEnvironmentIntent.swift */; };
+		EA4400000000000000000114 /* EnvironmentStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000105 /* EnvironmentStatusWidget.swift */; };
+		EA4400000000000000000115 /* EnvironmentStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000106 /* EnvironmentStatusView.swift */; };
+		EA4400000000000000000103 /* WidgetOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000111 /* WidgetOverview.swift */; };
+		EA4400000000000000000121 /* WidgetOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000111 /* WidgetOverview.swift */; };
+		EA4400000000000000000122 /* EnvironmentsOverviewWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000112 /* EnvironmentsOverviewWidget.swift */; };
+		EA4400000000000000000123 /* EnvironmentsOverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000113 /* EnvironmentsOverviewView.swift */; };
+		EA4400000000000000000116 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000107 /* Localizable.xcstrings */; };
+		EA4400000000000000000118 /* WidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000110 /* WidgetTests.swift */; };
+		EA4400000000000000000117 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA1100000000000000000104 /* Assets.xcassets */; };
+		EA4400000000000000000119 /* DockhandAPI in Frameworks */ = {isa = PBXBuildFile; productRef = EA5500000000000000000109 /* DockhandAPI */; };
+		EA4400000000000000000120 /* DockhandWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = EA3300000000000000000120 /* DockhandWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,7 +82,28 @@
 			remoteGlobalIDString = 94C638E78EAA353184954E07;
 			remoteInfo = DockhandMobile;
 		};
+		EA5500000000000000000101 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C18D3579BA3CC4C3216196B9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA5500000000000000000100;
+			remoteInfo = DockhandWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EA5500000000000000000103 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EA4400000000000000000120 /* DockhandWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0137260725D9D7D6B14F4E71 /* DockhandMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockhandMobileApp.swift; sourceTree = "<group>"; };
@@ -116,6 +155,21 @@
 		EA1100000000000000000102 /* AppLockSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockSettingsView.swift; sourceTree = "<group>"; };
 		EA1100000000000000000103 /* AppLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockTests.swift; sourceTree = "<group>"; };
 		EA1100000000000000000104 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EA3300000000000000000100 /* WidgetSharedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSharedStore.swift; sourceTree = "<group>"; };
+		EA3300000000000000000101 /* WidgetStatusLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStatusLoader.swift; sourceTree = "<group>"; };
+		EA3300000000000000000102 /* WidgetPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPublisher.swift; sourceTree = "<group>"; };
+		EA3300000000000000000103 /* DockhandWidgetsBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockhandWidgetsBundle.swift; sourceTree = "<group>"; };
+		EA3300000000000000000104 /* SelectEnvironmentIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectEnvironmentIntent.swift; sourceTree = "<group>"; };
+		EA3300000000000000000105 /* EnvironmentStatusWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvironmentStatusWidget.swift; sourceTree = "<group>"; };
+		EA3300000000000000000106 /* EnvironmentStatusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvironmentStatusView.swift; sourceTree = "<group>"; };
+		EA3300000000000000000111 /* WidgetOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetOverview.swift; sourceTree = "<group>"; };
+		EA3300000000000000000112 /* EnvironmentsOverviewWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvironmentsOverviewWidget.swift; sourceTree = "<group>"; };
+		EA3300000000000000000113 /* EnvironmentsOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnvironmentsOverviewView.swift; sourceTree = "<group>"; };
+		EA3300000000000000000107 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		EA3300000000000000000108 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EA3300000000000000000109 /* DockhandWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DockhandWidgets.entitlements; sourceTree = "<group>"; };
+		EA3300000000000000000110 /* WidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTests.swift; sourceTree = "<group>"; };
+		EA3300000000000000000120 /* DockhandWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DockhandWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -126,6 +180,14 @@
 				CD1A5221D5DBD371587F7027 /* DockhandAPI in Frameworks */,
 				E882AE90D8FD0104F7520724 /* Yams in Frameworks */,
 				E250B753CFA89B5B4699A38B /* SwiftTerm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA5500000000000000000106 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EA4400000000000000000119 /* DockhandAPI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -165,6 +227,8 @@
 				B95649492DE23AD9F6E55DBA /* dockhand_glass.icon */,
 				44165C81445DAED68DC41951 /* DockhandMobile */,
 				6533012C87BA3BC0BD79B8DA /* DockhandMobileTests */,
+				EA3300000000000000000130 /* DockhandShared */,
+				EA3300000000000000000131 /* DockhandWidgets */,
 				5C23E7D49A194963016D28C4 /* Packages */,
 				96FEB7984C53112248D463C3 /* Products */,
 			);
@@ -185,6 +249,7 @@
 				3BB5A8BFE20E01C33FD647EF /* DockhandMobileTests.swift */,
 				CA0A3BB45C8BC1EACD386316 /* GitRepositoryTests.swift */,
 				88365218D8D8BD6E0D510C86 /* StackTagTests.swift */,
+				EA3300000000000000000110 /* WidgetTests.swift */,
 				EA1100000000000000000103 /* AppLockTests.swift */,
 			);
 			path = DockhandMobileTests;
@@ -230,6 +295,7 @@
 			isa = PBXGroup;
 			children = (
 				56B712631CB23E96021C59F0 /* DockhandMobile.app */,
+				EA3300000000000000000120 /* DockhandWidgets.appex */,
 				E6C29A6716520FE1D8EA61C8 /* DockhandMobileTests.xctest */,
 			);
 			name = Products;
@@ -276,6 +342,7 @@
 				6945D3BE7FFCE50A45EE56BC /* DockhandService+Decoding.swift */,
 				08E6CB656D0F64ACB6AFBAC0 /* KeychainStore.swift */,
 				EA1100000000000000000002 /* ServerSyncStore.swift */,
+				EA3300000000000000000102 /* WidgetPublisher.swift */,
 				EA1100000000000000000100 /* AppLock.swift */,
 				EA1100000000000000000001 /* SyncedServerCredentials.swift */,
 				EA1100000000000000000000 /* ServerSyncRecord.swift */,
@@ -307,6 +374,32 @@
 			path = Settings;
 			sourceTree = "<group>";
 		};
+		EA3300000000000000000130 /* DockhandShared */ = {
+			isa = PBXGroup;
+			children = (
+				EA3300000000000000000100 /* WidgetSharedStore.swift */,
+				EA3300000000000000000101 /* WidgetStatusLoader.swift */,
+				EA3300000000000000000111 /* WidgetOverview.swift */,
+			);
+			path = DockhandShared;
+			sourceTree = "<group>";
+		};
+		EA3300000000000000000131 /* DockhandWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				EA3300000000000000000103 /* DockhandWidgetsBundle.swift */,
+				EA3300000000000000000104 /* SelectEnvironmentIntent.swift */,
+				EA3300000000000000000105 /* EnvironmentStatusWidget.swift */,
+				EA3300000000000000000106 /* EnvironmentStatusView.swift */,
+				EA3300000000000000000112 /* EnvironmentsOverviewWidget.swift */,
+				EA3300000000000000000113 /* EnvironmentsOverviewView.swift */,
+				EA3300000000000000000107 /* Localizable.xcstrings */,
+				EA3300000000000000000108 /* Info.plist */,
+				EA3300000000000000000109 /* DockhandWidgets.entitlements */,
+			);
+			path = DockhandWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -335,10 +428,12 @@
 				01189824FD0FB4D9A1034C7F /* Sources */,
 				ACF970AF7BA95AA9AE2B223B /* Resources */,
 				09E6128853DF17CFD0AE6BA1 /* Frameworks */,
+				EA5500000000000000000103 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				EA5500000000000000000102 /* PBXTargetDependency */,
 			);
 			name = DockhandMobile;
 			packageProductDependencies = (
@@ -349,6 +444,26 @@
 			productName = DockhandMobile;
 			productReference = 56B712631CB23E96021C59F0 /* DockhandMobile.app */;
 			productType = "com.apple.product-type.application";
+		};
+		EA5500000000000000000100 /* DockhandWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EA5500000000000000000112 /* Build configuration list for PBXNativeTarget "DockhandWidgets" */;
+			buildPhases = (
+				EA5500000000000000000104 /* Sources */,
+				EA5500000000000000000105 /* Resources */,
+				EA5500000000000000000106 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DockhandWidgets;
+			packageProductDependencies = (
+				EA5500000000000000000109 /* DockhandAPI */,
+			);
+			productName = DockhandWidgets;
+			productReference = EA3300000000000000000120 /* DockhandWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -382,6 +497,7 @@
 			projectRoot = "";
 			targets = (
 				94C638E78EAA353184954E07 /* DockhandMobile */,
+				EA5500000000000000000100 /* DockhandWidgets */,
 				8A087C8BA082B2659F842299 /* DockhandMobileTests */,
 			);
 		};
@@ -399,6 +515,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		EA5500000000000000000105 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EA4400000000000000000116 /* Localizable.xcstrings in Resources */,
+				EA4400000000000000000117 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -406,6 +531,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EA4400000000000000000100 /* WidgetSharedStore.swift in Sources */,
+				EA4400000000000000000101 /* WidgetStatusLoader.swift in Sources */,
+				EA4400000000000000000103 /* WidgetOverview.swift in Sources */,
+				EA4400000000000000000102 /* WidgetPublisher.swift in Sources */,
 				7B369144D2CEB78771441943 /* AppModel.swift in Sources */,
 				C98C9BD249BE376D06B0D029 /* ContainerLogsView.swift in Sources */,
 				DC17580525152C8C828E703B /* ContainerShellModels.swift in Sources */,
@@ -448,11 +577,28 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EA4400000000000000000118 /* WidgetTests.swift in Sources */,
 				C0A1B2C3D4E5F60718293A4D /* CustomHeadersTests.swift in Sources */,
 				D26BD96049C112E25D7504BE /* DockhandMobileTests.swift in Sources */,
 				03542AE2731D1D4E72F48681 /* GitRepositoryTests.swift in Sources */,
 				22766B7121FF7E60F23422AD /* StackTagTests.swift in Sources */,
 				EA2200000000000000000103 /* AppLockTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA5500000000000000000104 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EA4400000000000000000110 /* WidgetSharedStore.swift in Sources */,
+				EA4400000000000000000111 /* WidgetStatusLoader.swift in Sources */,
+				EA4400000000000000000121 /* WidgetOverview.swift in Sources */,
+				EA4400000000000000000112 /* DockhandWidgetsBundle.swift in Sources */,
+				EA4400000000000000000113 /* SelectEnvironmentIntent.swift in Sources */,
+				EA4400000000000000000114 /* EnvironmentStatusWidget.swift in Sources */,
+				EA4400000000000000000115 /* EnvironmentStatusView.swift in Sources */,
+				EA4400000000000000000122 /* EnvironmentsOverviewWidget.swift in Sources */,
+				EA4400000000000000000123 /* EnvironmentsOverviewView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -463,6 +609,11 @@
 			isa = PBXTargetDependency;
 			target = 94C638E78EAA353184954E07 /* DockhandMobile */;
 			targetProxy = 412E9C323C86F1C4FAB9D686 /* PBXContainerItemProxy */;
+		};
+		EA5500000000000000000102 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EA5500000000000000000100 /* DockhandWidgets */;
+			targetProxy = EA5500000000000000000101 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -676,6 +827,58 @@
 			};
 			name = Debug;
 		};
+		EA5500000000000000000110 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = DockhandWidgets/DockhandWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 24;
+				DEVELOPMENT_TEAM = 8DA225EN79;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DockhandWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZED_STRING_SWIFTUI_SUPPORT = YES;
+				MARKETING_VERSION = 1.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = garanda.dockhand.mobile.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EA5500000000000000000111 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = DockhandWidgets/DockhandWidgets.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 24;
+				DEVELOPMENT_TEAM = 8DA225EN79;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DockhandWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZED_STRING_SWIFTUI_SUPPORT = YES;
+				MARKETING_VERSION = 1.9.1;
+				PRODUCT_BUNDLE_IDENTIFIER = garanda.dockhand.mobile.widgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -702,6 +905,15 @@
 			buildConfigurations = (
 				6C5EB5FFFCACE31C49386CE4 /* Debug */,
 				5A9C7269A20A7AEE685DE52C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EA5500000000000000000112 /* Build configuration list for PBXNativeTarget "DockhandWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EA5500000000000000000110 /* Debug */,
+				EA5500000000000000000111 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -748,6 +960,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2B582CBAE8CCED4EE5A7F6DD /* XCRemoteSwiftPackageReference "SwiftTerm" */;
 			productName = SwiftTerm;
+		};
+		EA5500000000000000000109 /* DockhandAPI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DockhandAPI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
