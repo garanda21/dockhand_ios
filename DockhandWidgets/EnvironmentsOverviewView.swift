@@ -79,7 +79,7 @@ private struct MediumOverviewView: View {
             SmallOverviewView(overview: overview)
                 .frame(width: 112)
             Divider()
-            EnvironmentList(overview: overview, spacing: 6, font: .caption, rowHeight: 14.5, relativeTo: .caption)
+            EnvironmentList(overview: overview, isNarrow: true, spacing: 6, font: .caption, rowHeight: 14.5, relativeTo: .caption)
                 .dynamicTypeSize(...EnvironmentList.maximumTextSize)
         }
     }
@@ -105,7 +105,7 @@ private struct LargeOverviewView: View {
             }
             .dimmed(overview.isDisconnected)
             Divider()
-            EnvironmentList(overview: overview, spacing: 9, font: .subheadline, rowHeight: 18, relativeTo: .subheadline)
+            EnvironmentList(overview: overview, isNarrow: false, spacing: 9, font: .subheadline, rowHeight: 18, relativeTo: .subheadline)
                 .dynamicTypeSize(...EnvironmentList.maximumTextSize)
         }
     }
@@ -131,6 +131,7 @@ private struct LargeOverviewView: View {
 /// extension was ended while drawing them and the widget kept loading forever.
 private struct EnvironmentList: View {
     let overview: WidgetOverview
+    let isNarrow: Bool
     let spacing: CGFloat
     let font: Font
     /// Text in widgets stops growing here, but `ScaledMetric` does not, which
@@ -139,8 +140,12 @@ private struct EnvironmentList: View {
 
     @ScaledMetric private var rowHeight: CGFloat
 
-    init(overview: WidgetOverview, spacing: CGFloat, font: Font, rowHeight: CGFloat, relativeTo style: Font.TextStyle) {
+    init(
+        overview: WidgetOverview, isNarrow: Bool, spacing: CGFloat, font: Font, rowHeight: CGFloat,
+        relativeTo style: Font.TextStyle
+    ) {
         self.overview = overview
+        self.isNarrow = isNarrow
         self.spacing = spacing
         self.font = font
         _rowHeight = ScaledMetric(wrappedValue: rowHeight, relativeTo: style)
@@ -154,7 +159,7 @@ private struct EnvironmentList: View {
                 ForEach(overview.items.prefix(count)) { item in
                     if let url = item.target.url {
                         Link(destination: url) {
-                            EnvironmentRow(item: item, showsServerName: overview.showsServerNames, font: font)
+                            EnvironmentRow(item: item, showsServerName: showsServerName(item), isNarrow: isNarrow, font: font)
                                 .frame(height: rowHeight)
                         }
                     }
@@ -170,11 +175,19 @@ private struct EnvironmentList: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
+
+    /// Both names rarely fit in a narrow list, so there the server is only
+    /// added to tell environments with the same name apart.
+    private func showsServerName(_ item: WidgetOverview.Item) -> Bool {
+        guard overview.showsServerNames else { return false }
+        return !isNarrow || overview.items.count { $0.name == item.name } > 1
+    }
 }
 
 private struct EnvironmentRow: View {
     let item: WidgetOverview.Item
     let showsServerName: Bool
+    let isNarrow: Bool
     let font: Font
 
     var body: some View {
@@ -214,6 +227,11 @@ private struct EnvironmentRow: View {
                     .accessibilityLabel(status.unhealthy > 0
                         ? Text("\(status.unhealthy) unhealthy")
                         : Text("\(status.running) of \(status.total) containers running"))
+            } else if isNarrow {
+                // The red symbol already says it, and the name needs the space.
+                Text(verbatim: "–")
+                    .foregroundStyle(.red)
+                    .accessibilityLabel(Text("Offline"))
             } else {
                 Text("Offline").foregroundStyle(.red)
             }
