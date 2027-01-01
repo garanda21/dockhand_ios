@@ -12,7 +12,7 @@ Both widgets are read-only and support the circular, rectangular and inline Lock
 - When a request fails, the widget keeps the last known data, dimmed and with its age, and says that it cannot connect instead of showing the old health. Without earlier data it only shows that message. It never shows sample data outside the widget gallery. An environment that was deleted on the server is reported as such.
 - A status less than a minute old is reused instead of requested again.
 - The overview asks each server for its environments and then loads their statuses in parallel, at most six at a time per server. An environment that fails keeps its own last known data. When a server does not answer, its environments are not tried one by one.
-- A server that does not answer within five seconds, for example because it is behind a VPN that is off, is skipped so it does not hold back the others. Environments of a reachable server get up to 20 seconds, because remote hosts can be slow. The overview only asks for the earlier retry when nothing could be updated.
+- A server that does not answer within five seconds, for example because it is behind a VPN that is off, is skipped so it does not hold back the others. The environments of a reachable server get up to 20 seconds in total, because remote hosts can be slow. Those that do not arrive in time keep their last known data. The overview only asks for the earlier retry when nothing could be updated.
 - Both widgets share the saved statuses.
 
 ## Credentials

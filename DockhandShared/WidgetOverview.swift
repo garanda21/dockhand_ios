@@ -88,6 +88,7 @@ enum WidgetOverviewLoader {
         store: WidgetSharedStore,
         now: Date = .now,
         reachabilityLimit: Duration = WidgetReachability.limit,
+        statusLimit: Duration = .seconds(20),
         connection: (String) -> WidgetConnection? = WidgetCredentialStore.read(profileID:),
         environments: @escaping @Sendable (WidgetConnection) async throws -> [WidgetEnvironment] = {
             try await WidgetStatusClient.fetchEnvironments($0)
@@ -113,7 +114,11 @@ enum WidgetOverviewLoader {
 
         let responses = await withTaskGroup(of: ServerResponse?.self) { group in
             for request in requests {
-                group.addTask { await request.run(limit: reachabilityLimit, environments: environments, fetch: fetch) }
+                group.addTask {
+                    await request.run(
+                        limit: reachabilityLimit, statusLimit: statusLimit, environments: environments, fetch: fetch
+                    )
+                }
             }
             return await group.reduce(into: [ServerResponse]()) { result, response in
                 if let response { result.append(response) }
@@ -194,6 +199,7 @@ private struct ServerRequest: Sendable {
     /// then, because the extension has little time to wait for more timeouts.
     func run(
         limit: Duration,
+        statusLimit: Duration,
         environments: @escaping @Sendable (WidgetConnection) async throws -> [WidgetEnvironment],
         fetch: @escaping @Sendable (WidgetConnection, Int) async throws -> WidgetStatus
     ) async -> ServerResponse? {
@@ -202,16 +208,26 @@ private struct ServerRequest: Sendable {
         guard let current = try? await WidgetReachability.withDeadline(limit, { try await environments(connection) }) else {
             return nil
         }
-        let statuses = await withTaskGroup(of: (Int, WidgetStatus?).self) { group in
+        let statuses = await withTaskGroup(of: (Int, WidgetStatus?)?.self) { group in
             var pending = current.lazy.map(\.id).filter { !freshIDs.contains($0) }.makeIterator()
             func addNext() {
                 guard let id = pending.next() else { return }
                 group.addTask { (id, try? await fetch(connection, id)) }
             }
+            // Requests wait for their turn, so their own timeouts add up. This
+            // limits all of them together and keeps what has arrived.
+            group.addTask {
+                try? await Task.sleep(for: statusLimit)
+                return nil
+            }
             for _ in 0..<Self.maximumRequests { addNext() }
+            defer { group.cancelAll() }
+
+            var remaining = current.count { !freshIDs.contains($0.id) }
             var result: [Int: WidgetStatus] = [:]
-            while let (id, status) = await group.next() {
+            while remaining > 0, case let (id, status)?? = await group.next() {
                 result[id] = status
+                remaining -= 1
                 addNext()
             }
             return result

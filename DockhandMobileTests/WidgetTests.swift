@@ -348,6 +348,24 @@ final class WidgetTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(result.unknown, 1)
     }
 
+    func testOverviewKeepsWhatArrivedBeforeTheLimit() async throws {
+        store.servers = [home]
+        let now = now
+        let started = ContinuousClock.now
+        let content = await WidgetOverviewLoader.load(
+            nil, store: store, now: now, statusLimit: .milliseconds(500), connection: { _ in self.connection() },
+            environments: { _ in (1...12).map { .init(id: $0, name: "Environment \($0)") } },
+            fetch: { _, id in
+                if id > 2 { try await Task.sleep(for: .seconds(30)) }
+                return self.named("Environment \(id)", updatedAt: now)
+            }
+        )
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(5))
+        let result = try overview(content)
+        XCTAssertEqual(result.items.filter { $0.status != nil }.map(\.target.environmentID), [1, 2])
+        XCTAssertEqual(result.unknown, 10)
+    }
+
     // MARK: Client
 
     func testClientDecodesTheSameValuesAsTheApp() throws {
