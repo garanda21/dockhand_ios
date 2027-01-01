@@ -95,6 +95,11 @@ final class DashboardStore {
                 profileID: profileID,
                 environmentID: environmentID
             )
+            WidgetPublisher.publish(
+                snapshot,
+                updatedAt: lastUpdated,
+                target: WidgetTarget(profileID: profileID, environmentID: environmentID)
+            )
         }
     }
 }

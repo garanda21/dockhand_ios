@@ -55,6 +55,7 @@ struct DockhandRootView: View {
     @State private var selectedStackName: String?
     @State private var selectedImageID: String?
     @State private var settingsPane: SettingsPane? = .activeServer
+    @State private var pendingWidgetTarget: WidgetTarget?
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -78,6 +79,10 @@ struct DockhandRootView: View {
             }
             await appModel.bootstrap()
         }
+        .onOpenURL { url in
+            pendingWidgetTarget = WidgetTarget(url: url)
+            openPendingWidgetTarget()
+        }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             appModel.serverSync.foregroundRefresh()
@@ -88,8 +93,29 @@ struct DockhandRootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
+            openPendingWidgetTarget()
             Task { await appModel.recoverConnectionIfNeeded() }
         }
+    }
+
+    /// Waits for the scene to be active, when its presented sheets are known.
+    private func openPendingWidgetTarget() {
+        guard scenePhase == .active, let target = pendingWidgetTarget else { return }
+        pendingWidgetTarget = nil
+        // Editors, shells and confirmations act on the selected environment, so
+        // never switch it underneath one that is still open.
+        guard !Self.isPresentingModal else { return }
+        Task {
+            if await appModel.openEnvironment(target) { section = .dashboard }
+        }
+    }
+
+    private static var isPresentingModal: Bool {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+            .flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
     }
 
     // MARK: Regular width

@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: November 9, 2026_
+_Last updated: December 31, 2026_
 
 Dockhand Mobile ("the app") is an independent, open-source client for self-hosted [Dockhand](https://github.com/Finsys/dockhand) servers. This policy explains how the app handles your information.
 
@@ -22,9 +22,11 @@ The selected server, selected environment and cached server responses stay local
 
 If you enable the app lock, iOS performs the Face ID, Touch ID or passcode check. The app only receives whether it succeeded and never has access to your biometric data or passcode.
 
+Widgets use a copy of the server names, addresses and last known environment status, kept in a storage area that only the app and its widgets can read. API tokens and custom HTTP headers are shared with the widgets through the iOS Keychain and never leave the device this way.
+
 ## Network connections
 
-The app connects to the Dockhand servers that you configure and, when you enable sync, uses Apple iCloud services. All requests (container, stack, image, log, backup and terminal data) go directly from your device to your server. The developer has no access to your servers or to any of this traffic.
+The app and its widgets connect to the Dockhand servers that you configure and, when you enable sync, uses Apple iCloud services. All requests (container, stack, image, log, backup and terminal data) go directly from your device to your server. The developer has no access to your servers or to any of this traffic.
 
 Any data handled by your Dockhand server is governed by that server's configuration and by whoever operates it.
 
